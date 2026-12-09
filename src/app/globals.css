@@ -1,26 +1,308 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+  Design tokens. Purple is the brand, bright lemon-lime is the second accent,
+  other pastels (pink, sky, mint) mark game categories.
+  Flat style: surfaces are separated by tinted fills and 2px borders, not shadows.
+  White text on brand-600 and darker passes AA.
+*/
+@theme {
+  /* Brand purple #9500ff: the lemon-lime's twin (same full saturation, opposite hue). White text on 600+ passes AA (5.6:1). */
+  --color-brand-50: #f8f0ff;
+  --color-brand-100: #f2e6ff;
+  --color-brand-200: #e1c8ff;
+  --color-brand-300: #c899ff;
+  --color-brand-400: #b366ff;
+  --color-brand-500: #a033ff;
+  --color-brand-600: #9500ff;
+  --color-brand-700: #7a00db;
+  --color-brand-800: #6600b8;
+  --color-brand-900: #52009a;
+  --color-brand-950: #3d0073;
+
+  /* The second accent: lemon-lime #ddef00. */
+  --color-lime-100: #f9fcd0;
+  --color-lime-200: #eef77f;
+  --color-lime-300: #ddef00;
+  --color-lime-400: #c6d600;
+  --color-lime-700: #4d5a0c;
+
+  --color-surface-page: #f7f5f0;
+  --color-surface-card: #ffffff;
+  --color-surface-muted: #f1eee6;
+  --color-surface-disabled: #ebe8e0;
+
+  --color-ink: #241b33;
+  --color-ink-muted: #5f5672;
+  --color-ink-subtle: #6b6380;
+  --color-ink-brand: #7a00db;
+  --color-ink-danger: #b42318;
+  --color-ink-success: #2f7a3d;
+
+  --color-line: #e8e4da;
+  --color-line-strong: #d6d0c2;
+  /* Borders that identify controls must reach 3:1 (WCAG 1.4.11). */
+  --color-line-control: #8a80a8;
+
+  --color-pink-100: #ffe2ee;
+  --color-pink-700: #a3245a;
+  --color-sky-100: #e1f0ff;
+  --color-sky-700: #1d5fb8;
+  --color-mint-100: #dcf5ea;
+  --color-mint-700: #17694a;
+  --color-peach-100: #ffe8d6;
+  --color-peach-700: #9a3412;
+  --color-success-50: #ecf8ee;
+  --color-lava-200: #fed7aa;
+  --color-lava-400: #fb923c;
+  /* Legendaries only. */
+  --color-gold-100: #fef3c7;
+  --color-gold-600: #d97706;
+  --color-gold-700: #b45309;
+  --color-gold-800: #92400e;
+
+  --radius-block: 16px;
+  --radius-card: 28px;
+
+  --shadow-focus:
+    0 0 0 2px var(--color-surface-card), 0 0 0 5px var(--color-brand-600);
+
+  --font-sans: var(--font-nunito), ui-rounded, system-ui, sans-serif;
+  --font-display:
+    var(--font-comfortaa), var(--font-nunito), ui-rounded, sans-serif;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  /* Keeps focused fields clear of the sticky summary bar (WCAG 2.4.11). */
+  scroll-padding-bottom: 7rem;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface-page);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+/* Comfortaa tops out at 700; a hairline stroke makes display headings a touch heavier. */
+@layer utilities {
+  .font-display {
+    -webkit-text-stroke: 0.4px currentColor;
+  }
+}
+
+/*
+  Dropdowns in the app's style. Uses customizable <select> (appearance: base-select, Chrome 135+):
+  the native element keeps keyboard and screen-reader behaviour. Other browsers show their own list.
+*/
+@supports (appearance: base-select) {
+  .custom-select,
+  .custom-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .custom-select::picker-icon {
+    display: none;
+  }
+
+  .custom-select::picker(select) {
+    /* Always open below the field, never flip above it. */
+    position-area: bottom span-right;
+    position-try: none;
+    position-try-fallbacks: none;
+    position-try-order: normal;
+    margin-block: 6px;
+    max-height: 20rem;
+    padding: 6px;
+    border: 2px solid var(--color-line-strong);
+    border-radius: 20px;
+    background: var(--color-surface-card);
+  }
+
+  .custom-select option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-weight: 600;
+    color: var(--color-ink);
+    cursor: pointer;
+  }
+
+  .custom-select option:hover,
+  .custom-select option:focus-visible {
+    outline: none;
+    background: var(--color-surface-muted);
+  }
+
+  .custom-select option:focus-visible {
+    box-shadow: inset 0 0 0 2px var(--color-brand-600);
+  }
+
+  .custom-select option:checked {
+    background: var(--color-brand-100);
+    color: var(--color-brand-900);
+    font-weight: 700;
+  }
+
+  .custom-select option::checkmark {
+    order: 1;
+    margin-left: auto;
+    color: var(--color-brand-600);
+  }}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* The next island's bubble gently floats so children spot it first. */
+@keyframes map-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+/* Legendaries shine: a slow golden glow around the tile. */
+@keyframes legendary-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0.55);
+  }
+  50% {
+    box-shadow: 0 0 22px 4px rgb(251 191 36 / 0.75);
+  }
+}
+
+.legendary-glow {
+  animation: legendary-glow 2.2s ease-in-out infinite;
+}
+
+/* Quiz feedback: a wrong answer wobbles, a right one pops "+1" and a burst of confetti blocks. */
+@keyframes answer-shake {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  20%,
+  60% {
+    translate: -8px 0;
+  }
+  40%,
+  80% {
+    translate: 8px 0;
+  }
+}
+
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    scale: 0.6;
+    translate: 0 8px;
+  }
+  30% {
+    opacity: 1;
+    scale: 1.15;
+  }
+  100% {
+    opacity: 0;
+    scale: 1;
+    translate: 0 -40px;
+  }
+}
+
+@keyframes confetti-burst {
+  from {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg);
+  }
+  to {
+    opacity: 0;
+    transform: translate(var(--dx), var(--dy)) rotate(var(--turn));
+  }
+}
+
+/* Clouds behind the game screens drift slowly from left to right and loop. */
+@keyframes cloud-drift {
+  from {
+    translate: -260px 0;
+  }
+  to {
+    translate: 100vw 0;
+  }
+}
+
+/* The die jumps up while it spins, then lands with a little bounce. */
+@keyframes dice-hop {
+  0% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 -46px;
+  }
+  70% {
+    translate: 0 0;
+  }
+  82% {
+    translate: 0 -8px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+@keyframes dice-hop-again {
+  0% {
+    translate: 0 0;
+  }
+  35% {
+    translate: 0 -46px;
+  }
+  70% {
+    translate: 0 0;
+  }
+  82% {
+    translate: 0 -8px;
+  }
+  100% {
+    translate: 0 0;
+  }
+}
+
+/* Winter loader: snow drifts down, Kubik hops, blocks light up one by one. */
+@keyframes snow-fall {
+  from {
+    translate: 0 -100vh;
+  }
+  to {
+    translate: 24px 100vh;
+  }
+}
+
+@keyframes kubik-hop {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -14px;
+  }
+}
+
+@keyframes loader-block {
+  0%,
+  100% {
+    background-color: var(--color-sky-100);
+  }
+  50% {
+    background-color: var(--color-lime-300);
+  }
 }
