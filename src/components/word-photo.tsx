@@ -7,14 +7,22 @@ import { cn } from "@/lib/cn";
 import { deletePhoto, loadPhoto, savePhoto, shrinkPhoto } from "@/lib/photo-store";
 import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
 import { setWordImage, useTeacherState } from "@/lib/teacher-store";
-import { wordImageKey, type WordImage, type WordPhotoCredit, type WordPhotoOption } from "@/lib/word-image";
+import {
+  builtInPicture,
+  isBuiltInPicture,
+  wordImageKey,
+  type WordImage,
+  type WordPhotoCredit,
+  type WordPhotoOption,
+} from "@/lib/word-image";
 
 /** A card photo needs no more: the card is at most ~600 px wide. Keeps each file ~40–80 KB. */
 const CARD_PHOTO_SIDE = 720;
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-/** The photo on this word's card, if the teacher gave it one. */
-export const useWordImage = (term: string): WordImage | undefined => useTeacherState().wordImages[wordImageKey(term)];
+/** The photo on this word's card: the teacher's own, else the app's ready picture of the word, if any. */
+export const useWordImage = (term: string): WordImage | undefined =>
+  useTeacherState().wordImages[wordImageKey(term)] ?? builtInPicture(term);
 
 type StoredPhoto = { status: "loading" } | { status: "missing" } | { status: "ready"; url: string };
 
@@ -26,7 +34,7 @@ export const useStoredPhoto = (photoId: string | undefined): StoredPhoto => {
   } | null>(null);
 
   useEffect(() => {
-    if (!photoId) return;
+    if (!photoId || isBuiltInPicture(photoId)) return;
     let objectUrl: string | null = null;
     let cancelled = false;
     loadPhoto(photoId)
@@ -49,6 +57,7 @@ export const useStoredPhoto = (photoId: string | undefined): StoredPhoto => {
   }, [photoId]);
 
   if (!photoId) return { status: "missing" };
+  if (isBuiltInPicture(photoId)) return { status: "ready", url: photoId };
   return loaded?.id === photoId ? loaded.photo : { status: "loading" };
 };
 
@@ -94,7 +103,7 @@ const errorText = async (response: Response, fallback: string) => {
 const replaceImage = async (term: string, blob: Blob, credit?: WordPhotoCredit, previous?: WordImage) => {
   const photoId = await savePhoto(await shrinkPhoto(blob, CARD_PHOTO_SIDE));
   setWordImage(term, credit ? { photoId, credit } : { photoId });
-  if (previous) void deletePhoto(previous.photoId).catch(() => undefined);
+  if (previous && !isBuiltInPicture(previous.photoId)) void deletePhoto(previous.photoId).catch(() => undefined);
 };
 
 type SearchState =
@@ -280,11 +289,14 @@ const WordPhotoDialog = ({
                       Сторінка фото
                     </a>
                   </>
+                ) : isBuiltInPicture(image.photoId) ? (
+                  "Готова картинка yapigo: завантажте своє фото, щоб замінити"
                 ) : (
                   "Ваше фото"
                 )}
               </p>
             </div>
+            {!isBuiltInPicture(image.photoId) && (
             <button
               type="button"
               onClick={remove}
@@ -293,6 +305,7 @@ const WordPhotoDialog = ({
               <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.25} />
               Прибрати
             </button>
+            )}
           </div>
         )}
 

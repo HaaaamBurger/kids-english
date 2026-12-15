@@ -36,3 +36,58 @@ export type WordPhotoOption = WordPhotoCredit & {
   /** Small preview (≈600 px) for choosing. */
   thumbnailUrl: string;
 };
+
+/** Ready pictures shipped with the app (public/words/…): a word gets one when the teacher hasn't given it a photo. */
+const BUILT_IN_PICTURE_FOLDER = "/words/";
+
+/** A ready picture's "photo id" is its own address, so every photo slot shows it like a stored photo. */
+export const isBuiltInPicture = (photoId: string | undefined) => Boolean(photoId?.startsWith(BUILT_IN_PICTURE_FOLDER));
+
+const CHRISTMAS_PICTURES = [
+  "christmas tree",
+  "star",
+  "lights",
+  "decorations",
+  "bell",
+  "candle",
+  "wreath",
+  "fireplace",
+  "snow",
+  "snowman",
+  "snowflake",
+  "winter",
+  "gingerbread man",
+  "candy cane",
+  "cookies",
+  "hot chocolate",
+  "santa claus",
+  "reindeer",
+  "sleigh",
+  "elf",
+  "present",
+  "stocking",
+  "card",
+  "decorate the tree",
+  "wrap presents",
+  "sing carols",
+  "make a snowman",
+  "give presents",
+  "get presents",
+  "celebrate",
+  "make a wish",
+  "christmas eve",
+  "new year's eve",
+];
+
+/** "Christmas tree" → "/words/christmas/christmas-tree.webp". */
+const pictureFile = (word: string) => `${word.replace(/'/g, "").replace(/\s+/g, "-")}.webp`;
+
+const BUILT_IN_PICTURES: Record<string, string> = Object.fromEntries(
+  CHRISTMAS_PICTURES.map((word) => [word, `${BUILT_IN_PICTURE_FOLDER}christmas/${pictureFile(word)}`]),
+);
+
+/** The ready picture of this word, if the app has one. */
+export const builtInPicture = (term: string): WordImage | undefined => {
+  const src = BUILT_IN_PICTURES[wordImageKey(term)];
+  return src ? { photoId: src } : undefined;
+};

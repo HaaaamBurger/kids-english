@@ -64,14 +64,14 @@ export const WordSlides = ({ lesson, startAtEnd = false }: WordSlidesProps) => {
   return (
     <section aria-label="Слова" className="flex h-full flex-col gap-4">
       {topics.length > 1 && (
-        <div role="group" aria-label="Теми слів" className="flex flex-wrap justify-center gap-2">
+        <div role="group" aria-label="Теми слів" className="flex flex-wrap justify-center gap-1.5">
           {topics.map((topic) => (
             <button
               key={topic.id}
               type="button"
               onClick={() => openTopic(topic.id)}
               aria-pressed={topic.id === slide.topic.id}
-              className="rounded-full border-2 border-line-strong bg-surface-card px-4 py-1.5 font-bold text-ink transition-transform not-aria-pressed:hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97] aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
+              className="rounded-full border-2 border-line-strong bg-surface-card px-3 py-1 text-sm font-bold whitespace-nowrap text-ink transition-transform not-aria-pressed:hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97] aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
             >
               {topic.title}
             </button>
