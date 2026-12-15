@@ -11,6 +11,7 @@ import { cn } from "@/lib/cn";
 import { findLegendary } from "@/lib/legendaries";
 import { findSticker, isPassed } from "@/lib/stickers";
 import { useIsClient, useTeacherState } from "@/lib/teacher-store";
+import { ParentChats } from "./parent-chats";
 import { PhotoInbox } from "./photo-inbox";
 import { TeacherNotices } from "./teacher-notices";
 
@@ -38,6 +39,7 @@ const InboxPage = () => {
         title="Вхідні"
         description="Відповіді учнів: фото письмових домашніх, хто що пройшов, скільки правильно з першого разу і в яких словах помилявся."
       />
+      <ParentChats />
       <TeacherNotices />
       <PhotoInbox />
       {items.length === 0 ? (

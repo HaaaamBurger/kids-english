@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 /*
-  Design tokens. Purple is the brand, bright lemon-lime is the second accent,
+  Design tokens. Purple is the brand, soft citrus lime is the second accent,
   other pastels (pink, sky, mint) mark game categories.
   Flat style: surfaces are separated by tinted fills and 2px borders, not shadows.
   White text on brand-600 and darker passes AA.
 */
 @theme {
-  /* Brand purple #9500ff: the lemon-lime's twin (same full saturation, opposite hue). White text on 600+ passes AA (5.6:1). */
+  /* Brand purple #9500ff. White text on 600+ passes AA (5.6:1). */
   --color-brand-50: #f8f0ff;
   --color-brand-100: #f2e6ff;
   --color-brand-200: #e1c8ff;
