@@ -40,6 +40,7 @@ export const EditGroupForm = () => {
           router.push(`/teacher/groups/${group.id}`);
         }}
       />
+      <div className="mx-auto w-full max-w-4xl">
       <DeleteGroupCard
         groupName={group.name}
         lessonCount={
@@ -50,6 +51,7 @@ export const EditGroupForm = () => {
           removeGroup(group.id);
         }}
       />
+      </div>
     </>
   );
 };

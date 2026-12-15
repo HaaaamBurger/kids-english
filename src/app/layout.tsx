@@ -14,7 +14,7 @@ const comfortaa = Comfortaa({
 });
 
 export const metadata: Metadata = {
-  title: "Kids English",
+  title: "yapigo",
   description: "Ігри з англійської за юнітами підручника",
 };
 

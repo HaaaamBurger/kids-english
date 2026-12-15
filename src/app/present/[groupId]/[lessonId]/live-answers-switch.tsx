@@ -5,8 +5,10 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import type { BoardPlayer } from "@/app/play/[groupId]/lesson/[lessonId]/board-game";
 import { GroupAvatar } from "@/components/group-avatar";
 import { cn } from "@/lib/cn";
+import { getSupabase } from "@/lib/supabase";
 import type { GameId } from "@/lib/catalog/games";
 import { lessonGrammarTopics } from "@/lib/grammar-bank";
+import { lessonWordsFor } from "@/lib/word-groups";
 import { LiveAnswersContext, type LiveGameRequest } from "@/lib/live-answers";
 import type { LiveQuestionKind } from "@/lib/live-room";
 import type { Lesson } from "@/lib/teacher-store";
@@ -23,7 +25,7 @@ type Props = {
 
 /**
  * The class screen's games with one switch: "Діти відповідають з пристроїв". Switched on, the same
- * games go on, but the quiz, "listen and choose", «Обери форму», «Напиши слово», «Збери речення» and the video take the answers from the children's
+ * games go on, but the quiz, «Перетягни до перекладу», "listen and choose", «Обери форму», «Напиши слово», «Збери речення» and the video take the answers from the children's
  * devices (and «Крокодил» sends the word to one child's device); the other games stay on the screen as usual.
  */
 export const LiveAnswersSwitch = ({ lesson, classPlayers, children }: Props) => {
@@ -85,6 +87,8 @@ const LiveDataContext = createContext<LiveData | null>(null);
 
 const supports = (lesson: Lesson) => (gameId: GameId) =>
   gameId === "quiz" ||
+  gameId === "lava-floor" ||
+  gameId === "drag-match" ||
   gameId === "listen-and-choose" ||
   gameId === "crocodile" ||
   (gameId === "missing-word" &&
@@ -92,10 +96,19 @@ const supports = (lesson: Lesson) => (gameId: GameId) =>
   (gameId === "word-order" &&
     lessonGrammarTopics(lesson).some((topic) => topic.order.length > 0)) ||
   gameId === "write-word" ||
+  (gameId === "write-sentence" && hasSentences(lesson)) ||
   (gameId === "video-quiz" && Boolean(lesson.video && hasLiveVideoTasks(lesson.video)));
+
+/** Like the homework game: grammar sentences, or whole sentences among the lesson's words. */
+const hasSentences = (lesson: Lesson) =>
+  lessonGrammarTopics(lesson).some((topic) => topic.order.length > 0) ||
+  lessonWordsFor(lesson).some((word) => word.term.trim().split(/\s+/).length >= 3);
 
 const LIVE_QUIZ_KINDS: Partial<Record<GameId, LiveQuestionKind>> = {
   quiz: "quiz",
+  "lava-floor": "lava",
+  "drag-match": "match",
+  "write-sentence": "sentence",
   "listen-and-choose": "listen",
   "missing-word": "form",
   "write-word": "write",
@@ -140,6 +153,7 @@ const OnlineStrip = ({ room, classPlayers }: { room: ClassRoom; classPlayers: Bo
       {room.status === "ready"
         ? `На зв’язку ${room.online.length} з ${classPlayers.length}`
         : STATUS_TEXT[room.status]}
+      {room.status === "ready" && !getSupabase() && " · без бази даних працює лише в цьому браузері"}
     </p>
     <ul aria-label="Учні" className="flex flex-wrap gap-1.5">
       {classPlayers.map((player) => {

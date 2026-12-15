@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { createPusher, loadState } from "./db-sync";
+import { childResultsOf, createPusher, loadState } from "./db-sync";
 import { writeStudentSession } from "./student-session";
 import { getSupabase, isDatabaseConfigured } from "./supabase";
-import { enterRemoteMode, leaveRemoteMode } from "./teacher-store";
+import { applyChildResults, enterRemoteMode, leaveRemoteMode } from "./teacher-store";
 
 /*
   Who is signed in on this device. A teacher signs in with an email link; a child's device
@@ -62,11 +62,56 @@ const loadTeacher = async (
   email: string,
 ) => {
   const data = await loadState(supabase);
-  enterRemoteMode(
-    data,
-    createPusher(supabase, { teacherId: userId, role: "teacher" }, data),
-  );
+  const pusher = createPusher(supabase, { teacherId: userId, role: "teacher" }, data);
+  enterRemoteMode(data, pusher);
   set({ status: "teacher", userId, email });
+  watchChildResults(supabase, userId, pusher);
+};
+
+/** How often the teacher's open cabinet looks for children's new answers. */
+const CHILD_RESULTS_EVERY_MS = 60_000;
+let stopWatching: (() => void) | null = null;
+
+/**
+ * Children answer from their own devices, so the teacher's cabinet fetches their results
+ * again when she comes back to the tab and every minute; otherwise only a full reload shows them.
+ */
+const watchChildResults = (
+  supabase: SupabaseClient,
+  userId: string,
+  pusher: ReturnType<typeof createPusher>,
+) => {
+  stopWatching?.();
+  let busy = false;
+  const refresh = async () => {
+    const stillHers = state.status === "teacher" && state.userId === userId;
+    if (!stillHers) return stop();
+    if (busy || document.visibilityState !== "visible" || !pusher.idle()) return;
+    busy = true;
+    const pushesBefore = pusher.pushesStarted();
+    try {
+      const results = childResultsOf(await loadState(supabase));
+      // A save started meanwhile may hold newer data than this fetch: wait for the next round.
+      if (pusher.pushesStarted() !== pushesBefore || !pusher.idle()) return;
+      pusher.adopt(results);
+      applyChildResults(results);
+    } catch {
+      // Offline or the database is busy: the next round tries again.
+    } finally {
+      busy = false;
+    }
+  };
+  const onVisible = () => void refresh();
+  const timer = window.setInterval(onVisible, CHILD_RESULTS_EVERY_MS);
+  document.addEventListener("visibilitychange", onVisible);
+  window.addEventListener("focus", onVisible);
+  const stop = () => {
+    window.clearInterval(timer);
+    document.removeEventListener("visibilitychange", onVisible);
+    window.removeEventListener("focus", onVisible);
+    stopWatching = null;
+  };
+  stopWatching = stop;
 };
 
 const handleSession = async (session: Session | null, force = false) => {

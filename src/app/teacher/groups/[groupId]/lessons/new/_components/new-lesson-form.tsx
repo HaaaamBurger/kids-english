@@ -25,7 +25,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { GamePreview } from "@/components/game-preview";
 import { PageHeader } from "@/components/page-header";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckMark } from "@/components/ui/check-mark";
 import { Field, Select, TextArea, TextInput } from "@/components/ui/field";
@@ -66,6 +66,8 @@ import {
   type LessonKind,
   type LessonOrigin,
   type Material,
+  PRESENTATION_THEMES,
+  type PresentationTheme,
   type UnitContent,
   type UnitSection,
   type WordGroup,
@@ -504,6 +506,9 @@ const LessonFormBody = ({
   const [writtenTask, setWrittenTask] = useState(
     editing ? (source?.writtenTask ?? "") : "",
   );
+  const [presentationTheme, setPresentationTheme] = useState<PresentationTheme>(
+    source?.slides?.theme ?? "christmas",
+  );
   const [scenarioDraft, setScenarioDraft] = useState<ScenarioDraft>(() =>
     toScenarioDraft(source?.scenario),
   );
@@ -789,6 +794,7 @@ const LessonFormBody = ({
           }
         : undefined,
       worksheets: worksheets.length > 0 ? worksheets : undefined,
+      slides: isHomework ? source?.slides : { ...source?.slides, theme: presentationTheme },
       scenario: isHomework
         ? undefined
         : fromScenarioDraft(
@@ -806,6 +812,9 @@ const LessonFormBody = ({
     else addLesson(lesson);
     router.push(`/teacher/groups/${group.id}`);
   };
+
+  // A ready lesson of the catalog («ready-winter» → «winter»): it can also be shown as it is, without saving.
+  const readyId = !editing && source?.id.startsWith("ready-") ? source.id.slice("ready-".length) : undefined;
 
   return (
     <>
@@ -828,11 +837,21 @@ const LessonFormBody = ({
         description={
           editing
             ? "Зміни діти побачать одразу. Результати, які вже є, залишаться."
-            : source
-              ? `Тема, слова й ігри взяті з «${source.topic}». Перевірте й збережіть.`
-              : "Три кроки: що це, про що, у що граємо."
+            : readyId
+              ? `Тут ви робите власну копію «${source?.topic}» для групи «${group.name}»: можна змінити слова, ігри й вигляд презентації. Після збереження урок з’явиться в групі, звідти його й показують класу. Хочете просто показати урок як є? Натисніть «Показати на уроці».`
+              : source
+                ? `Тема, слова й ігри взяті з «${source.topic}». Перевірте й збережіть.`
+                : "Три кроки: що це, про що, у що граємо."
         }
         back={{ href: `/teacher/groups/${group.id}`, label: group.name }}
+        actions={
+          readyId && (
+            <ButtonLink href={`/present/ready/${readyId}?group=${group.id}`}>
+              <Presentation aria-hidden="true" className="size-5" strokeWidth={2.5} />
+              Показати на уроці
+            </ButtonLink>
+          )
+        }
       />
 
       <form
@@ -1436,6 +1455,7 @@ const LessonFormBody = ({
               title="Сценарій уроку"
               hint="Необов’язково. Етапи йдуть по черзі в «Показати на уроці»: кожен — свій екран."
             />
+            <PresentationThemePicker value={presentationTheme} onChange={setPresentationTheme} />
             <ScenarioEditor
               draft={scenarioDraft}
               onChange={(patch) =>
@@ -2437,3 +2457,44 @@ const LessonPlan = ({ gameIds, onChange }: LessonPlanProps) => {
     </section>
   );
 };
+
+/** The look of the class slides. Only the Christmas deck is ready; the others are shown as coming soon. */
+const PresentationThemePicker = ({
+  value,
+  onChange,
+}: {
+  value: PresentationTheme;
+  onChange: (theme: PresentationTheme) => void;
+}) => (
+  <fieldset className="mb-6">
+    <legend className="mb-2 font-bold text-ink">Тема презентації</legend>
+    <div className="flex flex-wrap gap-3">
+      {PRESENTATION_THEMES.map((theme) => (
+        <label
+          key={theme.id}
+          className={cn(
+            "flex items-center gap-3 rounded-[18px] border-2 px-4 py-3 font-bold",
+            !theme.ready && "cursor-not-allowed opacity-50",
+            theme.ready && "cursor-pointer has-checked:border-brand-600 has-checked:bg-brand-50",
+            theme.ready && value !== theme.id && "border-line-strong hover:bg-surface-muted",
+          )}
+        >
+          <input
+            type="radio"
+            name="presentation-theme"
+            value={theme.id}
+            checked={value === theme.id}
+            disabled={!theme.ready}
+            onChange={() => onChange(theme.id)}
+            className="sr-only"
+          />
+          <span aria-hidden="true" className="text-2xl">
+            {theme.emoji}
+          </span>
+          {theme.title}
+          {!theme.ready && <span className="text-sm font-normal text-ink-muted">скоро</span>}
+        </label>
+      ))}
+    </div>
+  </fieldset>
+);

@@ -37,7 +37,14 @@ const APP_NEWS = [
   },
 ];
 
+/** The teacher's notices, without the ones she deleted from her bell. */
 export const teacherNotices = (state: TeacherState): Notice[] => {
+  const dismissed = new Set(state.dismissedNoticeIds ?? []);
+  return allTeacherNotices(state).filter((notice) => !dismissed.has(notice.id));
+};
+
+/** Every teacher notice, deleted ones too (so «Очистити все» can hide them all). */
+export const allTeacherNotices = (state: TeacherState): Notice[] => {
   const studentName = (id: string) =>
     state.students.find((student) => student.id === id)?.name ?? "Учень";
   const lessonById = new Map(state.lessons.map((lesson) => [lesson.id, lesson]));

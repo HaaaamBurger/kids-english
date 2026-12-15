@@ -46,7 +46,7 @@ const CardText = ({ title, meta }: { title: string; meta: string }) => (
   </div>
 );
 
-/** A ready lesson: opens the new-lesson form of the chosen group, filled in. */
+/** A ready lesson: shown to the class at once, or copied into the chosen group to change it there. */
 export const ReadyLessonCard = ({
   title,
   cover,
@@ -68,14 +68,22 @@ export const ReadyLessonCard = ({
       title={title}
       meta={["Готовий урок", wordsLabel(wordCount), grammar].filter(Boolean).join(" · ")}
     />
-    <div className="mt-auto p-3">
+    <div className="mt-auto flex flex-col gap-2 p-3">
+      <ButtonLink
+        href={`/present/ready/${readyId}${groupId ? `?group=${groupId}` : ""}`}
+        className="w-full px-3 py-2 text-sm"
+      >
+        <Presentation aria-hidden="true" className="size-4" strokeWidth={2.5} />
+        Показати на уроці
+      </ButtonLink>
       {groupId && (
         <ButtonLink
           href={`/teacher/groups/${groupId}/lessons/new?ready=${readyId}`}
+          variant="secondary"
           className="w-full px-3 py-2 text-sm"
         >
           <Plus aria-hidden="true" className="size-4" strokeWidth={2.5} />
-          Додати в групу
+          Додати в групу і змінити
         </ButtonLink>
       )}
     </div>

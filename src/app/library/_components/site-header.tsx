@@ -2,9 +2,12 @@
 
 import { ArrowUpRight } from "lucide-react";
 import Link from "next/link";
-import { BrandCubes } from "@/components/brand-mark";
+import { YapigoLogo } from "@/components/yapigo-logo";
 import { useAuth } from "@/lib/auth-session";
 import { useIsClient } from "@/lib/teacher-store";
+
+/** The glassy white bar behind the logo: the logo cuts its letter gaps in this colour. */
+const HEADER_SURFACE = "#ffffff";
 
 /**
  * The Library's own top bar, floating over the page: the logo on the left,
@@ -21,12 +24,7 @@ export const SiteHeader = () => {
         href="/library"
         className="flex items-center gap-3 rounded-full pr-3 focus-visible:outline-none focus-visible:shadow-focus"
       >
-        <span className="flex size-12 items-center justify-center rounded-full bg-lime-300">
-          <BrandCubes />
-        </span>
-        <span className="font-display text-xl leading-none font-bold text-ink">
-          Kids English
-        </span>
+        <YapigoLogo background={HEADER_SURFACE} className="h-16 w-auto" />
       </Link>
 
       <Link

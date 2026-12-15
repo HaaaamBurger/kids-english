@@ -8,6 +8,7 @@ import { NoticeBell } from "./notice-bell";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { GroupAvatar } from "@/components/group-avatar";
+import { KubikPixel } from "@/components/kubik-pixel";
 import {
   LegendaryCollectionSection,
   LegendaryReveal,
@@ -21,6 +22,7 @@ import {
 } from "@/components/world-map-3d";
 import { cn } from "@/lib/cn";
 import { daysUntil, formatDueDate, relativeDue } from "@/lib/due-date";
+import { cardDropsForStudent } from "@/lib/gear-cards";
 import { canStillEarnLegendary, fastHomeworkUntil } from "@/lib/legendaries";
 import { markLegendariesSeen, readSeenLegendaries } from "@/lib/legendary-seen";
 import { speakEnglish } from "@/lib/speak";
@@ -51,6 +53,7 @@ import {
 } from "../_ui";
 import { WorldLoader } from "../world-loader";
 import { SantaHat } from "../santa-hat";
+import { NewCardsPopup } from "./wardrobe/new-cards-popup";
 
 /** Tasks older than a week drop off the map. */
 const RECENT_DAYS = -7;
@@ -225,6 +228,13 @@ export const StudentWorld = () => {
         <div className="pointer-events-auto flex flex-wrap items-start gap-3">
           <GroupGoal games={groupGames} />
           <NoticeBell studentId={student.id} />
+          <Link
+            href={`/play/${group.id}/wardrobe`}
+            className={cn(GAME_BUTTON_WHITE, "h-[72px] px-4 text-lg")}
+          >
+            <KubikPixel mood="happy" className="size-10" />
+            Мій Кубик
+          </Link>
           <button
             type="button"
             onClick={() => albumRef.current?.showModal()}
@@ -324,6 +334,11 @@ export const StudentWorld = () => {
           (award) => award.reason === "great-lesson",
         )}
         feedback={feedback}
+      />
+      <NewCardsPopup
+        groupId={group.id}
+        studentId={student.id}
+        drops={cardDropsForStudent(student.id, completions)}
       />
     </main>
   );

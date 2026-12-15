@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<title>yapigo — логотип</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --purple: #7b3fe4;
+    --violet: #b98cff;
+    --lime: #c6f432;
+    --coral: #ff6b4a;
+    --pink: #ff8fd8;
+    --yellow: #ffd23f;
+    --ink: #1d1530;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: Nunito, sans-serif;
+    background: #f3eefc;
+    color: var(--ink);
+    padding: 40px;
+  }
+  h1 { font: 800 22px Nunito, sans-serif; margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 1200px; }
+  .tile {
+    position: relative;
+    aspect-ratio: 16 / 10;
+    border-radius: 32px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .tile.hero { grid-column: span 2; aspect-ratio: 21 / 9; }
+  .label {
+    position: absolute; left: 20px; bottom: 16px;
+    font: 800 13px Nunito, sans-serif; opacity: .7;
+  }
+  svg { width: 86%; height: auto; overflow: visible; }
+  .mark {
+    --size: 150px;
+    position: relative;
+    display: inline-flex;
+    align-items: flex-end;
+    font-family: Fredoka, "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    font-weight: 700;
+    font-size: var(--size);
+    line-height: 1;
+    color: var(--letters);
+    letter-spacing: -0.04em;
+    padding-bottom: .22em;
+  }
+  .mark.small { --size: 92px; }
+  .mark > span { display: inline-block; }
+  .mark .y { transform: rotate(-8deg); }
+  .mark .a { transform: rotate(5deg) translateY(-.05em); }
+  .mark .p { transform: rotate(-4deg) translateY(.05em); }
+  .mark .g { transform: rotate(6deg); }
+  .mark .i { position: relative; }
+  .mark .i { margin: 0 .06em; }
+  .mark .i svg { position: absolute; width: .44em; left: 50%; bottom: .66em; transform: translateX(-50%) rotate(12deg); }
+  .mark .o { position: relative; width: .9em; height: .9em; margin-left: .04em; transform: rotate(-6deg) translateY(-.02em); }
+  .mark .o svg { width: 100%; height: 100%; }
+  .mark .o b {
+    position: absolute; inset: 0 0 .08em .06em; display: grid; place-items: center;
+    font-size: .26em; color: var(--bubbleText); letter-spacing: 0;
+  }
+  .mark .squiggle { position: absolute; left: .05em; bottom: 0; width: 2.6em; }
+  .mark .plus { position: absolute; right: -.35em; top: .05em; width: .28em; }
+  .icons { display: flex; gap: 24px; align-items: center; }
+  .icons svg { width: 160px; }
+</style>
+</head>
+<body>
+<h1>yapigo — варіанти логотипа</h1>
+
+<!-- One wordmark, reused in every colourway: letters are live text in Fredoka, the "i" dot is a little star buddy
+     and the "o" is a speech bubble that says hello. -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="buddy" viewBox="-60 -60 120 120">
+      <path d="M0 -54 L13 -22 L47 -30 L26 -2 L50 24 L16 22 L8 55 L-8 26 L-38 42 L-26 10 L-54 -10 L-20 -18 Z"
+            fill="var(--buddy, #ffd23f)" stroke="#1d1530" stroke-width="5" stroke-linejoin="round"/>
+      <ellipse cx="-10" cy="-4" rx="5" ry="7" fill="#1d1530"/>
+      <ellipse cx="10" cy="-4" rx="5" ry="7" fill="#1d1530"/>
+      <circle cx="-8" cy="-7" r="1.8" fill="#fff"/>
+      <circle cx="12" cy="-7" r="1.8" fill="#fff"/>
+      <path d="M-9 10 Q0 18 9 10" stroke="#1d1530" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="grid">
+  <div class="tile hero" style="background: var(--purple);
+       --letters: var(--lime); --outline: #1d1530; --stroke: 0; --bubble: var(--coral); --bubbleText: #fff;
+       --doodle: var(--pink); --doodle2: var(--yellow); --buddy: var(--yellow);">
+    <span class="mark">
+      <span class="y">y</span><span class="a">a</span><span class="p">p</span><span class="i">ı<svg viewBox="-60 -60 120 120"><use href="#buddy"/></svg></span><span class="g">g</span><span class="o"><svg viewBox="0 0 200 200"><path d="M14 92 C14 44 50 14 102 14 C156 14 188 48 188 96 C188 146 150 176 102 176 C86 176 70 172 57 166 L10 188 L28 140 C18 126 14 110 14 92 Z" fill="var(--bubble)" stroke="#1d1530" stroke-width="10" stroke-linejoin="round"/></svg><b>hi!</b></span>
+      <svg class="squiggle" viewBox="0 0 400 40"><path d="M6 24 C70 0 130 40 200 18 S330 8 394 26" stroke="var(--doodle)" stroke-width="12" fill="none" stroke-linecap="round"/></svg>
+      <svg class="plus" viewBox="0 0 40 40"><path d="M20 4 V36 M4 20 H36" stroke="var(--doodle2)" stroke-width="8" stroke-linecap="round"/></svg>
+    </span>
+    <span class="label" style="color:#fff">Основний — на фіолетовому</span>
+  </div>
+
+  <div class="tile" style="background: var(--lime);
+       --letters: var(--purple); --outline: #1d1530; --bubble: var(--pink); --bubbleText: #1d1530;
+       --doodle: var(--coral); --doodle2: var(--purple); --buddy: var(--coral);">
+    <span class="mark small">
+      <span class="y">y</span><span class="a">a</span><span class="p">p</span><span class="i">ı<svg viewBox="-60 -60 120 120"><use href="#buddy"/></svg></span><span class="g">g</span><span class="o"><svg viewBox="0 0 200 200"><path d="M14 92 C14 44 50 14 102 14 C156 14 188 48 188 96 C188 146 150 176 102 176 C86 176 70 172 57 166 L10 188 L28 140 C18 126 14 110 14 92 Z" fill="var(--bubble)" stroke="#1d1530" stroke-width="10" stroke-linejoin="round"/></svg><b>hi!</b></span>
+      <svg class="squiggle" viewBox="0 0 400 40"><path d="M6 24 C70 0 130 40 200 18 S330 8 394 26" stroke="var(--doodle)" stroke-width="12" fill="none" stroke-linecap="round"/></svg>
+      <svg class="plus" viewBox="0 0 40 40"><path d="M20 4 V36 M4 20 H36" stroke="var(--doodle2)" stroke-width="8" stroke-linecap="round"/></svg>
+    </span>
+    <span class="label">На лаймовому</span>
+  </div>
+
+  <div class="tile" style="background: #fff;
+       --letters: var(--purple); --outline: #1d1530; --bubble: var(--lime); --bubbleText: #1d1530;
+       --doodle: var(--violet); --doodle2: var(--coral); --buddy: var(--yellow);">
+    <span class="mark small">
+      <span class="y">y</span><span class="a">a</span><span class="p">p</span><span class="i">ı<svg viewBox="-60 -60 120 120"><use href="#buddy"/></svg></span><span class="g">g</span><span class="o"><svg viewBox="0 0 200 200"><path d="M14 92 C14 44 50 14 102 14 C156 14 188 48 188 96 C188 146 150 176 102 176 C86 176 70 172 57 166 L10 188 L28 140 C18 126 14 110 14 92 Z" fill="var(--bubble)" stroke="#1d1530" stroke-width="10" stroke-linejoin="round"/></svg><b>hi!</b></span>
+      <svg class="squiggle" viewBox="0 0 400 40"><path d="M6 24 C70 0 130 40 200 18 S330 8 394 26" stroke="var(--doodle)" stroke-width="12" fill="none" stroke-linecap="round"/></svg>
+      <svg class="plus" viewBox="0 0 40 40"><path d="M20 4 V36 M4 20 H36" stroke="var(--doodle2)" stroke-width="8" stroke-linecap="round"/></svg>
+    </span>
+    <span class="label">На світлому</span>
+  </div>
+
+  <div class="tile" style="background: var(--coral);
+       --letters: #fff; --outline: #1d1530; --bubble: var(--purple); --bubbleText: var(--lime);
+       --doodle: var(--yellow); --doodle2: #fff; --buddy: var(--lime);">
+    <span class="mark small">
+      <span class="y">y</span><span class="a">a</span><span class="p">p</span><span class="i">ı<svg viewBox="-60 -60 120 120"><use href="#buddy"/></svg></span><span class="g">g</span><span class="o"><svg viewBox="0 0 200 200"><path d="M14 92 C14 44 50 14 102 14 C156 14 188 48 188 96 C188 146 150 176 102 176 C86 176 70 172 57 166 L10 188 L28 140 C18 126 14 110 14 92 Z" fill="var(--bubble)" stroke="#1d1530" stroke-width="10" stroke-linejoin="round"/></svg><b>hi!</b></span>
+      <svg class="squiggle" viewBox="0 0 400 40"><path d="M6 24 C70 0 130 40 200 18 S330 8 394 26" stroke="var(--doodle)" stroke-width="12" fill="none" stroke-linecap="round"/></svg>
+      <svg class="plus" viewBox="0 0 40 40"><path d="M20 4 V36 M4 20 H36" stroke="var(--doodle2)" stroke-width="8" stroke-linecap="round"/></svg>
+    </span>
+    <span class="label">На кораловому</span>
+  </div>
+
+  <div class="tile" style="background: var(--pink);">
+    <div class="icons">
+      <!-- app icon: the speech bubble with the buddy -->
+      <svg viewBox="0 0 200 200">
+        <rect width="200" height="200" rx="48" fill="#7b3fe4"/>
+        <path d="M30 92 C30 52 60 32 100 32 C142 32 170 58 170 96 C170 136 140 160 100 160 C86 160 74 157 63 152 L28 168 L40 132 C33 122 30 108 30 92 Z"
+              fill="#c6f432" stroke="#1d1530" stroke-width="7" stroke-linejoin="round"/>
+        <use href="#buddy" x="58" y="50" width="84" height="84"/>
+      </svg>
+      <svg viewBox="0 0 200 200">
+        <rect width="200" height="200" rx="100" fill="#c6f432"/>
+        <text x="100" y="138" text-anchor="middle" font-family="Fredoka, Arial Rounded MT Bold, sans-serif" font-weight="700" font-size="120"
+              fill="#7b3fe4">y</text>
+        <use href="#buddy" x="118" y="22" width="56" height="56" style="--buddy:#ff6b4a"/>
+      </svg>
+    </div>
+    <span class="label">Іконка застосунку і аватарка</span>
+  </div>
+</div>
+</body>
+</html>

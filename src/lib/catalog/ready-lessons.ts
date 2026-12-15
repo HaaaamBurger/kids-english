@@ -1,9 +1,10 @@
 import type { Lesson } from "../teacher-store";
 import type { VideoStopTask } from "../video-quiz";
+import { christmasLesson } from "./christmas-lesson";
 
 /*
-  Ready lessons: «Готовий урок» fills the new-lesson form with one of these.
-  Nothing is saved until the teacher checks the form and presses save.
+  Ready lessons: the teacher can show one to the class straight from the library («Показати»),
+  or copy it into a group, where «Готовий урок» fills the new-lesson form. Nothing is saved until she presses save.
 */
 
 type ReadyLesson = {
@@ -174,6 +175,7 @@ const winter = (groupId: string): Lesson => ({
 
 export const READY_LESSONS: ReadyLesson[] = [
   { id: "winter", title: "Winter ❄️", build: winter },
+  { id: "christmas", title: "Christmas 🎄", build: christmasLesson },
 ];
 
 export const findReadyLesson = (id: string | null) =>

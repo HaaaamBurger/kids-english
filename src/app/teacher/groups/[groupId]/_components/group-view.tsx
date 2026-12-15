@@ -2,13 +2,17 @@
 
 import {
   Backpack,
+  BookOpen,
   CalendarDays,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   CircleCheck,
   CircleDot,
   Circle,
   Copy,
+  ImagePlus,
+  X,
   MessageSquareText,
   MonitorPlay,
   Pencil,
@@ -26,13 +30,11 @@ import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/page-header";
-import { Squiggle } from "@/components/squiggle";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Badge, type BadgeTone } from "@/components/ui/badge";
 import { LessonOriginBadge } from "@/components/lesson-origin-badge";
 import { gameWordGroup, groupLessonWords, playsWords } from "@/lib/word-groups";
 import { dictionaryWordCount, groupDictionary } from "@/lib/group-dictionary";
-import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/toast";
 import { Card } from "@/components/ui/card";
 import { bookTitle, findBook } from "@/lib/catalog/books";
@@ -40,26 +42,35 @@ import { findGame, type GameCategory } from "@/lib/catalog/games";
 import { MaterialLink } from "@/components/material-link";
 import { cn } from "@/lib/cn";
 import { daysUntil, formatDueDate, relativeDue } from "@/lib/due-date";
-import { describeSchedule, formatSchedule, meetingLabel } from "@/lib/schedule";
+import { describeSchedule, formatSchedule, formatShortDay, meetingLabel, nextLessonDates } from "@/lib/schedule";
 import {
   finishedCount,
+  setTopicCover,
   syncGroupTopics,
+  updateLesson,
+  topicCoverKey,
   useIsClient,
   useTeacherState,
   type Group,
   type Lesson,
   type LessonKind,
+  type GrammarBlock,
   type UnitContent,
   unitGrammars,
 } from "@/lib/teacher-store";
+import { deletePhoto, savePhoto, shrinkPhoto } from "@/lib/photo-store";
+import { coverEmojiFor } from "@/lib/topic-cover";
+import { HomeworkPhoto } from "@/components/homework-photo";
 import { AvatarDialog } from "./avatar-dialog";
 import { courseStatus, type UnitStatus } from "./course-status";
 import { DeleteLessonButton } from "./delete-lesson-button";
 import { DeleteStudentButton } from "./delete-student-button";
 import { GroupOverview } from "./group-overview";
 import { GroupRail } from "./group-rail";
+import { Asterisk, BubbleWord, HeroDoodles, MarkerLoop, Snowflake, Sparkles } from "@/components/hero-doodles";
 import { InviteDialog } from "./invite-dialog";
 import { LessonFeedbackBlock } from "./lesson-feedback";
+import { FolderTile, folderTone } from "../dictionary/_components/dictionary-view";
 
 const CATEGORY_TONES: Record<GameCategory, BadgeTone> = {
   words: "brand",
@@ -129,14 +140,22 @@ export const GroupView = () => {
 
   const book = findBook(group.bookId, books);
   const course = book ? courseStatus({ book, lessons: groupLessons, unitContents, feedback }) : null;
+  // Before the first lesson of a unit nothing is "current" yet; the unit up next is where the class is now.
+  const unitStatuses: UnitStatus[] =
+    book && course
+      ? book.units.map((unit) =>
+          course.currentUnit?.id === unit.id && course.statusOf(unit.id) === "next" ? "current" : course.statusOf(unit.id),
+        )
+      : [];
   const bookProgress =
     book && course
       ? {
           title: book.title,
           done: course.doneCount,
           total: book.units.length,
+          units: book.units.map((unit, index) => ({ title: unit.title, status: unitStatuses[index] })),
           currentUnit: course.currentUnit
-            ? [course.currentUnit.title, unitContents[course.currentUnit.id]?.topic].filter(Boolean).join(" · ")
+            ? [...new Set([course.currentUnit.title, unitContents[course.currentUnit.id]?.topic])].filter(Boolean).join(" · ")
             : undefined,
         }
       : null;
@@ -146,18 +165,17 @@ export const GroupView = () => {
   };
 
   return (
-    <div className="flex items-start gap-6">
+    <div className="flex items-start gap-4 md:gap-6">
       <GroupRail groups={groups} activeId={group.id} />
       <div className="min-w-0 flex-1">
         <GroupHero
           group={group}
           book={bookProgress}
-          unitStatuses={book && course ? book.units.map((unit) => course.statusOf(unit.id)) : []}
           onInvite={openInvite}
           onChangeAvatar={() => avatarDialogRef.current?.showModal()}
         />
 
-        <nav aria-label="Розділи групи" className="mb-6 flex flex-wrap gap-1 rounded-full border-2 border-line bg-surface-card p-1.5">
+        <nav aria-label="Розділи групи" className="relative z-10 mb-6 flex gap-1 overflow-x-auto rounded-full border-2 border-white bg-white p-1.5 shadow-[0_10px_30px_-20px_rgb(91_33_182/0.45)]">
           {TABS.map((item) => (
             <button
               key={item.id}
@@ -165,8 +183,10 @@ export const GroupView = () => {
               aria-current={tab === item.id ? "page" : undefined}
               onClick={() => openTab(item.id)}
               className={cn(
-                "flex items-center gap-1.5 rounded-full px-4 py-2 font-bold transition-colors focus-visible:outline-none focus-visible:shadow-focus",
-                tab === item.id ? "bg-ink text-white" : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                "flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 font-bold whitespace-nowrap transition-colors focus-visible:outline-none",
+                tab === item.id
+                  ? "bg-brand-600 text-white shadow-[0_3px_0_var(--color-brand-800)]"
+                  : "text-ink-muted hover:bg-brand-50 hover:text-brand-700 focus-visible:shadow-focus",
               )}
             >
               {item.label}
@@ -174,7 +194,7 @@ export const GroupView = () => {
                 <span
                   className={cn(
                     "rounded-full px-2 text-xs tabular-nums",
-                    tab === item.id ? "bg-white/20" : "bg-surface-muted",
+                    tab === item.id ? "bg-white/25" : "bg-brand-100 text-brand-700",
                   )}
                 >
                   {counts[item.id]}
@@ -184,6 +204,13 @@ export const GroupView = () => {
           ))}
         </nav>
 
+        <div className="relative">
+        <span aria-hidden="true" className="pointer-events-none absolute -inset-x-6 top-16 -bottom-6">
+          <span className="absolute top-0 -left-4 size-72 rounded-full bg-brand-300/45 blur-3xl" />
+          <span className="absolute top-1/3 -right-4 size-72 rounded-full bg-lime-300/45 blur-3xl" />
+          <span className="absolute bottom-0 left-1/3 size-64 rounded-full bg-pink-100 blur-3xl" />
+        </span>
+        <div className="relative rounded-card border-2 border-white bg-white/80 p-6 shadow-[0_10px_30px_-20px_rgb(91_33_182/0.45)] backdrop-blur-xl">
         {tab === "overview" && (
           <GroupOverview
             group={group}
@@ -200,6 +227,8 @@ export const GroupView = () => {
         {tab === "dictionary" && <DictionaryCard group={group} />}
         {tab === "students" && <StudentsCard group={group} onInvite={openInvite} />}
         {tab === "parents" && <ParentsCard studentCount={group.studentCount} />}
+        </div>
+        </div>
       </div>
 
       <InviteDialog
@@ -221,49 +250,32 @@ export const GroupView = () => {
 type GroupHeroProps = {
   group: Group;
   book: { title: string; done: number; total: number; currentUnit?: string } | null;
-  unitStatuses: UnitStatus[];
   onInvite: () => void;
   onChangeAvatar: () => void;
 };
 
 /** The group's card: who they are, where they are in the book, and the two main actions. */
-const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: GroupHeroProps) => {
+const GroupHero = ({ group, book, onInvite, onChangeAvatar }: GroupHeroProps) => {
   const { books } = useTeacherState();
   const schedule = formatSchedule(group);
   const scheduleForReaders = describeSchedule(group);
 
   return (
-    <section className="relative mb-5 overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-7 text-white">
+    <section className="relative mb-5 overflow-hidden rounded-[2.25rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-800 p-5 text-white sm:p-7">
       <span aria-hidden="true" className="absolute -top-24 -left-16 size-72 rounded-full bg-brand-400/40 blur-3xl" />
       <span aria-hidden="true" className="absolute -right-10 -bottom-24 size-72 rounded-full bg-pink-100/20 blur-3xl" />
-      <Squiggle variant="loop" className="top-4 right-72 w-40 text-white/10" />
-      <button
-        type="button"
-        onClick={onInvite}
-        aria-label="Поділитися: запросити учнів"
-        title="Запросити учнів"
-        className="absolute top-5 right-[4.5rem] z-10 flex size-11 items-center justify-center rounded-full bg-white/15 text-white transition-[transform,background-color] hover:bg-white/25 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.95]"
-      >
-        <Share2 aria-hidden="true" className="size-5" strokeWidth={2.25} />
-      </button>
-      <Link
-        href={`/teacher/groups/${group.id}/edit`}
-        aria-label="Налаштування групи"
-        className="absolute top-5 right-5 z-10 flex size-11 items-center justify-center rounded-full bg-white/15 text-white transition-[transform,background-color] hover:bg-white/25 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.95]"
-      >
-        <Settings aria-hidden="true" className="size-5" strokeWidth={2.25} />
-      </Link>
+      <HeroDoodles />
 
-      <div className="relative grid grid-cols-[minmax(0,1fr)_minmax(0,22rem)] items-end gap-8">
-        <div className="flex min-w-0 flex-col gap-4">
-          <div className="flex items-center gap-4">
+      <div className="relative grid items-stretch gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:gap-8">
+        <div className="flex min-w-0 flex-col justify-between gap-6">
+          <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-5">
             <button
               type="button"
               onClick={onChangeAvatar}
               aria-label="Змінити фото групи"
-              className="group/avatar relative shrink-0 cursor-pointer rounded-[22px] ring-4 ring-white/25 focus-visible:outline-none focus-visible:shadow-focus"
+              className="group/avatar relative shrink-0 cursor-pointer rounded-[28px] ring-4 ring-white/25 focus-visible:outline-none focus-visible:shadow-focus"
             >
-              <GroupAvatar avatar={group.avatar} size="lg" />
+              <GroupAvatar avatar={group.avatar} size="xl" />
               <span
                 aria-hidden="true"
                 className="absolute -right-1 -bottom-1 flex size-7 items-center justify-center rounded-full bg-white text-ink transition-transform group-hover/avatar:scale-110"
@@ -272,16 +284,16 @@ const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: Grou
               </span>
             </button>
             <div className="min-w-0">
-              <div className="mb-1 flex flex-wrap gap-1.5">
-                <span className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold">
+              <div className="mb-3 flex flex-wrap gap-2">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
                   {group.currentLevel} → {group.targetLevel}
                 </span>
-                <span className="rounded-full bg-white/15 px-3 py-0.5 text-xs font-bold">
+                <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
                   {bookTitle(group.bookId, group.customBookTitle, books)}
                 </span>
               </div>
-              <h1 className="pr-14 font-display text-4xl font-bold text-balance">{group.name}</h1>
-              <p className="mt-1 flex flex-wrap items-center gap-2 font-semibold text-brand-100">
+              <h1 className="font-display text-3xl leading-tight font-bold text-balance sm:text-4xl">{group.name}</h1>
+              <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold text-brand-100">
                 <CalendarDays aria-hidden="true" className="size-5" strokeWidth={2.25} />
                 {schedule ? (
                   <>
@@ -291,9 +303,9 @@ const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: Grou
                 ) : (
                   <Link
                     href={`/teacher/groups/${group.id}/edit`}
-                    className="text-white underline underline-offset-4"
+                    className="rounded-full border-2 border-dashed border-white/45 px-3 py-0.5 text-sm font-bold text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:shadow-focus"
                   >
-                    Додати розклад
+                    + Додати розклад
                   </Link>
                 )}
                 <span aria-hidden="true">·</span>
@@ -304,17 +316,17 @@ const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: Grou
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/teacher/groups/${group.id}/lessons/new?kind=lesson`}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 font-bold text-ink transition-transform hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 font-bold text-ink shadow-[0_5px_0_rgb(0_0_0/0.16)] transition-transform hover:-translate-y-0.5 hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
             >
               <Presentation aria-hidden="true" className="size-5 text-brand-600" strokeWidth={2.25} />
-              Новий урок
+              Підготувати урок
             </Link>
             <Link
               href={`/teacher/groups/${group.id}/lessons/new?kind=homework`}
-              className="inline-flex h-12 items-center gap-2 rounded-full bg-lime-300 px-5 font-bold text-ink transition-transform hover:bg-lime-200 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
+              className="inline-flex h-12 items-center gap-2 rounded-full bg-lime-500 px-5 font-bold text-ink shadow-[0_5px_0_rgb(0_0_0/0.16)] transition-transform hover:-translate-y-0.5 hover:bg-lime-400 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
             >
               <Backpack aria-hidden="true" className="size-5" strokeWidth={2.25} />
-              Нове домашнє
+              Задати домашнє
             </Link>
             {group.meetingUrl ? (
               <a
@@ -339,40 +351,52 @@ const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: Grou
           </div>
         </div>
 
-        <div className="rounded-[1.75rem] bg-white/12 p-5 ring-1 ring-white/20 backdrop-blur-sm">
+        <div className="flex flex-col justify-between gap-3">
+        <div className="flex justify-end gap-1 self-end rounded-full bg-white/12 p-1 ring-1 ring-white/20 backdrop-blur-sm">
+          <button
+            type="button"
+            onClick={onInvite}
+            className="inline-flex h-9 items-center gap-2 rounded-full bg-white px-4 text-sm font-bold text-brand-700 transition-[transform,background-color] hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+          >
+            <Share2 aria-hidden="true" className="size-4" strokeWidth={2.5} />
+            Запросити
+          </button>
+          <Link
+            href={`/teacher/groups/${group.id}/edit`}
+            aria-label="Налаштування групи"
+            title="Налаштування групи"
+            className="group/gear flex size-9 items-center justify-center rounded-full text-white transition-[transform,background-color] hover:bg-white/20 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.94]"
+          >
+            <Settings
+              aria-hidden="true"
+              className="size-5 transition-transform duration-500 group-hover/gear:rotate-90 motion-reduce:transition-none"
+              strokeWidth={2.25}
+            />
+          </Link>
+        </div>
+        <div className="relative rounded-[1.5rem] bg-white/12 px-4 py-3.5 ring-1 ring-white/20 backdrop-blur-md">
           {book ? (
             <>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="font-bold">Прогрес по книзі</span>
-                <span className="font-display text-3xl font-bold tabular-nums">
-                  {book.total > 0 ? Math.round((book.done / book.total) * 100) : 0}%
+              <p className="flex items-center gap-1.5 text-xs font-bold tracking-wide text-brand-100 uppercase">
+                <BookOpen aria-hidden="true" className="size-4" strokeWidth={2} />
+                Прогрес по книзі
+              </p>
+              <p className="mt-1 flex items-baseline gap-2">
+                <span className="font-display text-2xl font-bold tabular-nums">
+                  {book.done} з {book.total}
                 </span>
-              </div>
-              <ol
-                aria-label={`Пройдено ${book.done} з ${book.total} юнітів`}
-                className="mt-3 flex gap-1"
-              >
-                {unitStatuses.map((status, index) => (
+                <span className="text-sm font-semibold text-brand-100">
+                  {plural(book.total, "юніта", "юнітів", "юнітів")} пройдено
+                </span>
+              </p>
+              <ol aria-hidden="true" className="mt-3 flex gap-1">
+                {Array.from({ length: book.total }, (_, index) => (
                   <li
                     key={index}
-                    className={cn(
-                      "h-3 flex-1 rounded-full",
-                      status === "done" && "bg-lime-300",
-                      status === "current" && "animate-pulse bg-white",
-                      status === "next" && "bg-white/20",
-                    )}
+                    className={cn("h-1.5 flex-1 rounded-full", index < book.done ? "bg-lime-300" : "bg-white/20")}
                   />
                 ))}
               </ol>
-              <p className="mt-2 text-sm font-semibold text-brand-100">
-                {book.done} з {book.total} юнітів
-                {book.currentUnit && (
-                  <>
-                    {" · "}
-                    <span className="text-white">зараз {book.currentUnit}</span>
-                  </>
-                )}
-              </p>
             </>
           ) : (
             <p className="font-semibold text-brand-100">
@@ -382,6 +406,7 @@ const GroupHero = ({ group, book, unitStatuses, onInvite, onChangeAvatar }: Grou
               </Link>
             </p>
           )}
+        </div>
         </div>
       </div>
     </section>
@@ -403,7 +428,17 @@ const GroupNotFound = () => (
 
 type LessonsSectionProps = { group: Group; lessons: Lesson[]; kind: LessonKind };
 
-/** Upcoming lessons (or homework) as bright rows, past ones grey below; a row opens into the full card. */
+/** Sunday of this week, as "YYYY-MM-DD": the line between «Цей тиждень» and «Далі». */
+const endOfWeek = () => {
+  const day = new Date();
+  day.setDate(day.getDate() + ((7 - day.getDay()) % 7));
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
+};
+
+/**
+ * Lessons (or homework) by time: this week, later, without a date; past ones folded away below.
+ * A row opens into the details.
+ */
 const LessonsSection = ({ group, lessons, kind }: LessonsSectionProps) => {
   const items = lessons.filter((lesson) => lesson.kind === kind);
   const upcoming = items
@@ -412,10 +447,20 @@ const LessonsSection = ({ group, lessons, kind }: LessonsSectionProps) => {
   const past = items
     .filter(isPast)
     .toSorted((a, b) => (lessonDay(b) ?? "").localeCompare(lessonDay(a) ?? ""));
+  const weekEnd = endOfWeek();
+  const thisWeek = upcoming.filter((lesson) => {
+    const day = lessonDay(lesson);
+    return day !== null && day <= weekEnd;
+  });
+  const later = upcoming.filter((lesson) => {
+    const day = lessonDay(lesson);
+    return day !== null && day > weekEnd;
+  });
+  const undated = upcoming.filter((lesson) => lessonDay(lesson) === null);
   const isLesson = kind === "lesson";
 
   return (
-    <section aria-labelledby="lessons-heading" className="flex min-w-0 flex-col gap-4">
+    <section aria-labelledby="lessons-heading" className="flex min-w-0 flex-col gap-6">
       <div className="flex items-center justify-between gap-4">
         <h2
           id="lessons-heading"
@@ -424,68 +469,146 @@ const LessonsSection = ({ group, lessons, kind }: LessonsSectionProps) => {
         >
           {isLesson ? "Уроки" : "Домашні"}
         </h2>
-        <Link
-          href={`/teacher/groups/${group.id}/lessons/new?kind=${kind}`}
-          className={cn(
-            "inline-flex h-11 items-center gap-2 rounded-full px-5 font-bold transition-transform focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]",
-            isLesson ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-lime-300 text-ink hover:bg-lime-200",
-          )}
-        >
-          <Plus aria-hidden="true" className="size-5" strokeWidth={2.5} />
-          {isLesson ? "Новий урок" : "Нове домашнє"}
-        </Link>
+        {upcoming.length > 0 && (
+          <Link
+            href={`/teacher/groups/${group.id}/lessons/new?kind=${kind}`}
+            className={cn(
+              "inline-flex h-11 items-center gap-2 rounded-full px-5 font-bold transition-transform focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]",
+              isLesson ? "bg-brand-600 text-white hover:bg-brand-700" : "bg-lime-500 text-ink hover:bg-lime-400",
+            )}
+          >
+            <Plus aria-hidden="true" className="size-5" strokeWidth={2.5} />
+            {isLesson ? "Підготувати урок" : "Задати домашнє"}
+          </Link>
+        )}
       </div>
 
-      {items.length === 0 ? (
-        <EmptyLessons kind={kind} />
-      ) : (
-        <>
-          {upcoming.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {upcoming.map((lesson) => (
-                <li key={lesson.id}>
-                  <LessonRow lesson={lesson} group={group} />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="rounded-card border-2 border-dashed border-line-strong p-5 text-center text-ink-muted">
-              {isLesson ? "Наступний урок ще не створено." : "Відкритих домашніх немає."}
-            </p>
-          )}
-          {past.length > 0 && (
-            <details className="group/past mt-2" open={upcoming.length === 0}>
-              <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full px-2 py-1 text-sm font-bold tracking-wide text-ink-muted uppercase focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
-                <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open/past:rotate-90" strokeWidth={2.5} />
-                Минулі
-                <span className="rounded-full bg-surface-card px-2 py-0.5 text-xs tabular-nums">{past.length}</span>
-              </summary>
-              <ul className="mt-2 flex flex-col gap-2">
-                {past.map((lesson) => (
-                  <li key={lesson.id}>
-                    <LessonRow lesson={lesson} group={group} past />
-                  </li>
-                ))}
-              </ul>
-            </details>
-          )}
-        </>
+      {upcoming.length === 0 && <NothingAhead group={group} kind={kind} hasPast={past.length > 0} />}
+      <LessonGroup title="Цей тиждень" lessons={thisWeek} group={group} />
+      <LessonGroup title="Далі" lessons={later} group={group} />
+      <LessonGroup title="Без дати" lessons={undated} group={group} />
+
+      {past.length > 0 && (
+        <details className="group/past" open={upcoming.length === 0}>
+          <summary className="flex w-fit cursor-pointer list-none items-center gap-2 rounded-full px-2 py-1 text-sm font-bold tracking-wide text-ink-muted uppercase hover:text-ink focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
+            <ChevronRight aria-hidden="true" className="size-4 transition-transform group-open/past:rotate-90" strokeWidth={2.5} />
+            Минулі
+            <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs text-brand-700 tabular-nums">{past.length}</span>
+          </summary>
+          <ul className="mt-3 flex flex-col gap-2">
+            {past.map((lesson) => (
+              <li key={lesson.id}>
+                <LessonRow lesson={lesson} group={group} past />
+              </li>
+            ))}
+          </ul>
+        </details>
       )}
     </section>
   );
 };
 
-const EmptyLessons = ({ kind }: { kind: LessonKind }) => (
-  <div className="relative overflow-hidden rounded-card bg-brand-100 p-6">
-    <Squiggle className="-right-6 -top-4 w-52 text-brand-200" />
-    <p className="relative font-display text-xl font-bold text-ink">
-      {kind === "lesson" ? "Тут з’являться уроки" : "Тут з’являться домашні"}
-    </p>
-    <p className="relative mt-1 max-w-md text-ink-muted">
-      Створіть {kind === "lesson" ? "урок" : "домашнє"} кнопкою вгорі. Майбутні будуть зверху, минулі сховаються нижче.
-    </p>
-  </div>
-);
+type LessonGroupProps = { title: string; lessons: Lesson[]; group: Group };
+
+const LessonGroup = ({ title, lessons, group }: LessonGroupProps) =>
+  lessons.length === 0 ? null : (
+    <div>
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-bold tracking-wide text-ink-muted uppercase">
+        {title}
+        <span className="rounded-full bg-brand-100 px-2 py-0.5 text-xs text-brand-700 tabular-nums">{lessons.length}</span>
+      </h3>
+      <ul className="flex flex-col gap-2">
+        {lessons.map((lesson) => (
+          <li key={lesson.id}>
+            <LessonRow lesson={lesson} group={group} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+
+type NothingAheadProps = { group: Group; kind: LessonKind; hasPast: boolean };
+
+/** Nothing planned yet: a bright invitation with the next lesson's date when the schedule knows it. */
+const NothingAhead = ({ group, kind, hasPast }: NothingAheadProps) => {
+  const isLesson = kind === "lesson";
+  const [nextDate] = nextLessonDates(group.scheduleDays ?? [], 1);
+  return (
+    <div
+      className={cn(
+        "relative min-h-48 overflow-hidden rounded-card p-7",
+        isLesson ? "bg-gradient-to-br from-brand-500 to-brand-700 text-white" : "bg-lime-300 text-ink",
+      )}
+    >
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 hidden lg:block">
+        <MarkerLoop
+          className={cn("right-[3rem] -bottom-8 w-80 rotate-[4deg]", isLesson ? "text-brand-400" : "text-lime-200")}
+        />
+        <BubbleWord
+          className={cn(
+            "top-1/2 right-10 hidden -translate-y-1/2 -rotate-6 text-[4.5rem] xl:block",
+            isLesson ? "text-lime-300" : "text-brand-600",
+          )}
+        >
+          {isLesson ? "let’s go!" : "play time!"}
+        </BubbleWord>
+        <Asterisk className={cn("top-5 right-[24rem] size-14 -rotate-12", isLesson ? "text-pink-100" : "text-brand-600")} />
+        <Sparkles className={cn("right-8 bottom-6 size-9", isLesson ? "text-white" : "text-pink-700")} />
+        <Snowflake className={cn("top-5 right-10 size-7 rotate-12", isLesson ? "text-lime-300" : "text-white")} />
+        <span
+          lang="en"
+          className={cn(
+            "absolute right-[21rem] bottom-6 rotate-[6deg] rounded-[18px] rounded-br-[4px] px-3 py-1 font-display text-sm font-bold shadow-[0_5px_0_rgb(0_0_0/0.14)]",
+            isLesson ? "bg-pink-100 text-brand-700" : "bg-white text-brand-700",
+          )}
+        >
+          {isLesson ? "new lesson" : "homework"}
+        </span>
+      </span>
+      <div className="relative flex max-w-md flex-col items-start gap-4">
+        <div>
+          <p
+            className={cn(
+              "flex items-center gap-2 text-sm font-bold tracking-wide uppercase",
+              isLesson ? "text-brand-100" : "text-ink/70",
+            )}
+          >
+            {isLesson ? (
+              <Presentation aria-hidden="true" className="size-5" strokeWidth={2} />
+            ) : (
+              <Backpack aria-hidden="true" className="size-5" strokeWidth={2} />
+            )}
+            {isLesson ? "Урок" : "Домашнє"}
+          </p>
+          <p className="mt-3 font-display text-2xl leading-snug font-bold text-balance">
+            {isLesson
+              ? nextDate
+                ? `Наступне заняття: ${formatShortDay(nextDate)}${group.scheduleTime ? ` о ${group.scheduleTime}` : ""}`
+                : "Наступний урок ще не створено"
+              : "Відкритих домашніх немає"}
+          </p>
+          <p className={cn("mt-2", isLesson ? "text-brand-100" : "text-ink/75")}>
+            {isLesson
+              ? "Зберіть урок з юніту книги або з власної теми: ігри й слова підтягнуться самі."
+              : hasPast
+                ? "Задайте нове до наступного уроку, щоб діти не випадали з ритму."
+                : "Задайте перше домашнє: діти пограють удома й ви побачите, хто здав."}
+          </p>
+        </div>
+        <Link
+          href={`/teacher/groups/${group.id}/lessons/new?kind=${kind}`}
+          className={cn(
+            "inline-flex h-12 items-center gap-2 rounded-full bg-white px-6 font-bold shadow-[0_5px_0_rgb(0_0_0/0.14)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]",
+            isLesson ? "text-brand-700" : "text-ink",
+          )}
+        >
+          <Plus aria-hidden="true" className="size-5" strokeWidth={2.5} />
+          {isLesson ? "Підготувати урок" : "Задати домашнє"}
+        </Link>
+      </div>
+    </div>
+  );
+};
 
 /** Lessons sort by their day, homework by its deadline. */
 const lessonDay = (lesson: Lesson) =>
@@ -500,30 +623,33 @@ const shortDate = new Intl.DateTimeFormat("uk-UA", { day: "numeric", month: "sho
 
 type LessonRowProps = { lesson: Lesson; group: Group; past?: boolean };
 
-/** One line per lesson: day, title, what's inside, quick actions. Opens into the full card. */
+/** One line per lesson: day, title, what's inside, the main action and quick ones. Opens into the details. */
 const LessonRow = ({ lesson, group, past = false }: LessonRowProps) => {
   const [open, setOpen] = useState(false);
-  const { completions } = useTeacherState();
+  const { completions, students } = useTeacherState();
   const style = KIND_STYLES[lesson.kind];
   const Icon = style.icon;
   const day = lessonDay(lesson);
   const submitted = finishedCount(completions, lesson.id);
+  const submitters = students.filter((student) =>
+    completions.some((completion) => completion.lessonId === lesson.id && completion.studentId === student.id),
+  );
   const panelId = `lesson-panel-${lesson.id}`;
   const otherKind: LessonKind = lesson.kind === "lesson" ? "homework" : "lesson";
+  const isToday = day !== null && daysUntil(day) === 0;
 
   return (
     <div
       className={cn(
-        "rounded-card border-2 transition-colors",
-        past ? "border-transparent bg-surface-muted/70" : "border-line bg-surface-card",
-        open && "border-brand-300 bg-surface-card",
+        "rounded-card border-2 bg-surface-card transition-[border-color,box-shadow]",
+        open ? "border-brand-300 shadow-[0_8px_24px_-16px_rgb(91_33_182/0.45)]" : "border-line hover:border-brand-200",
       )}
     >
       <div className="flex items-center gap-4 p-3 pr-4">
         <span
           className={cn(
             "flex w-16 shrink-0 flex-col items-center rounded-2xl py-1.5 text-center",
-            past ? "bg-surface-card text-ink-subtle" : style.tile,
+            past ? "bg-surface-muted text-ink-subtle" : isToday ? "bg-brand-600 text-white" : style.tile,
           )}
         >
           {day ? (
@@ -547,36 +673,63 @@ const LessonRow = ({ lesson, group, past = false }: LessonRowProps) => {
             <span className={cn("truncate font-display text-lg font-bold", past ? "text-ink-muted" : "text-ink")}>
               {lesson.topic}
             </span>
-            {!past && <LessonOriginBadge lesson={lesson} />}
+            <LessonOriginBadge lesson={lesson} />
           </span>
+          {/* Homework keeps the row short: the date is in the tile, the games and words are in the details. */}
+          {lesson.kind === "homework" ? (
+            <span className="block truncate text-sm text-ink-muted">
+              {day ? (daysUntil(day) < 0 ? "термін минув" : `здати ${relativeDue(daysUntil(day))}`) : "без терміну"}
+            </span>
+          ) : (
           <span className="block truncate text-sm text-ink-muted">
-            {style.label}
             {day &&
-              ` · ${lesson.kind === "homework" ? "здати до " : ""}${formatDueDate(day)} (${
-                lesson.kind === "homework" ? relativeDue(daysUntil(day)) : relativeLessonDay(daysUntil(day))
-              })`}
-            {` · ${lesson.gameIds.length} ${plural(lesson.gameIds.length, "гра", "гри", "ігор")}`}
+              `${formatDueDate(day)} (${relativeLessonDay(daysUntil(day))}) · `}
+            {`${lesson.gameIds.length} ${plural(lesson.gameIds.length, "гра", "гри", "ігор")}`}
             {` · ${lesson.words.length} ${plural(lesson.words.length, "слово", "слова", "слів")}`}
             {lesson.grammarTopic && ` · ${lesson.grammarTopic}`}
           </span>
+          )}
         </button>
         {lesson.kind === "homework" && (
-          <span className="shrink-0 rounded-full bg-lime-100 px-3 py-1 text-sm font-bold text-lime-700 tabular-nums">
-            здали {submitted} з {group.studentCount}
+          <span
+            title={submitters.map((student) => student.name).join(", ") || undefined}
+            className="flex shrink-0 items-center gap-2 rounded-full bg-lime-100 py-1 pr-3 pl-1 text-sm font-bold text-lime-700 tabular-nums"
+          >
+            {submitters.length > 0 && (
+              <span className="flex -space-x-2">
+                {submitters.slice(0, 4).map((student) => (
+                  <GroupAvatar
+                    key={student.id}
+                    avatar={student.avatar}
+                    size="sm"
+                    className="size-7 overflow-hidden rounded-full text-base ring-2 ring-lime-100 [&>*]:size-5"
+                  />
+                ))}
+              </span>
+            )}
+            <span className={cn(submitters.length === 0 && "pl-2")}>
+              здали {submitted} з {group.studentCount}
+            </span>
           </span>
         )}
-        <span className="flex shrink-0 items-center gap-1">
-          {lesson.kind === "lesson" && !past && (
-            <RowAction href={`/present/${group.id}/${lesson.id}`} label="Показати на уроці" newTab tone="brand">
-              <MonitorPlay className="size-5" strokeWidth={2.25} />
-            </RowAction>
-          )}
+        {lesson.kind === "lesson" && !past && (
+          <Link
+            href={`/present/${group.id}/${lesson.id}`}
+            target="_blank"
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full bg-brand-600 px-4 text-sm font-bold text-white transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
+          >
+            <MonitorPlay aria-hidden="true" className="size-4" strokeWidth={2.5} />
+            Показати
+            <span className="sr-only"> (відкриється в новій вкладці)</span>
+          </Link>
+        )}
+        <span className="flex shrink-0 items-center gap-0.5">
           <RowAction href={`/teacher/groups/${group.id}/lessons/new?from=${lesson.id}&kind=${lesson.kind}`} label="Дублювати">
             <Copy className="size-5" strokeWidth={2.25} />
           </RowAction>
           <RowAction
             href={`/teacher/groups/${group.id}/lessons/new?from=${lesson.id}&kind=${otherKind}`}
-            label={otherKind === "homework" ? "Зробити з нього домашнє" : "Зробити з нього урок"}
+            label={otherKind === "homework" ? "Задати додому" : "Зробити уроком"}
           >
             {otherKind === "homework" ? (
               <Backpack className="size-5" strokeWidth={2.25} />
@@ -587,52 +740,66 @@ const LessonRow = ({ lesson, group, past = false }: LessonRowProps) => {
           <RowAction href={`/teacher/groups/${group.id}/lessons/new?edit=${lesson.id}`} label="Редагувати">
             <Pencil className="size-5" strokeWidth={2.25} />
           </RowAction>
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-controls={panelId}
-            aria-label={open ? "Згорнути" : "Усе про урок"}
-            onClick={() => setOpen((value) => !value)}
-            className="flex size-10 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
-          >
-            <ChevronDown aria-hidden="true" className={cn("size-5 transition-transform", open && "rotate-180")} strokeWidth={2.5} />
-          </button>
+          <span className="group/act relative">
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-controls={panelId}
+              aria-label={open ? "Згорнути" : "Деталі"}
+              onClick={() => setOpen((value) => !value)}
+              className={cn(
+                "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:shadow-focus",
+                open ? "bg-brand-100 text-brand-700" : "text-ink-muted hover:bg-brand-50 hover:text-brand-700",
+              )}
+            >
+              <ChevronDown aria-hidden="true" className={cn("size-5 transition-transform", open && "rotate-180")} strokeWidth={2.5} />
+            </button>
+            <ActionTip>{open ? "Згорнути" : "Деталі"}</ActionTip>
+          </span>
         </span>
       </div>
       {open && (
-        <div id={panelId} className="border-t-2 border-line p-2">
-          <LessonCard lesson={lesson} studentCount={group.studentCount} groupId={group.id} />
+        <div id={panelId} className="border-t-2 border-line">
+          <LessonCard lesson={lesson} studentCount={group.studentCount} groupId={group.id} embedded />
         </div>
       )}
     </div>
   );
 };
 
+/** Dark label above an icon button, on hover and keyboard focus; the parent carries `group/act`. */
+const ActionTip = ({ children }: { children: ReactNode }) => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute bottom-[calc(100%+6px)] left-1/2 z-20 -translate-x-1/2 translate-y-1 rounded-lg bg-ink px-2.5 py-1 text-xs font-bold whitespace-nowrap text-white opacity-0 transition-[opacity,transform] group-hover/act:translate-y-0 group-hover/act:opacity-100 group-has-focus-visible/act:translate-y-0 group-has-focus-visible/act:opacity-100"
+  >
+    {children}
+  </span>
+);
+
 type RowActionProps = {
   href: string;
   label: string;
   newTab?: boolean;
-  tone?: "brand";
   children: ReactNode;
 };
 
-/** Round icon link with a tooltip; the label is also read out by screen readers. */
-const RowAction = ({ href, label, newTab = false, tone, children }: RowActionProps) => (
-  <Link
-    href={href}
-    target={newTab ? "_blank" : undefined}
-    title={label}
-    className={cn(
-      "flex size-10 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:shadow-focus",
-      tone === "brand" ? "bg-brand-600 text-white hover:bg-brand-700" : "text-ink-muted hover:bg-surface-muted hover:text-ink",
-    )}
-  >
-    <span aria-hidden="true">{children}</span>
-    <span className="sr-only">
-      {label}
-      {newTab && " (відкриється в новій вкладці)"}
-    </span>
-  </Link>
+/** Round icon link; its name shows above it on hover and focus, and is read out by screen readers. */
+const RowAction = ({ href, label, newTab = false, children }: RowActionProps) => (
+  <span className="group/act relative">
+    <Link
+      href={href}
+      target={newTab ? "_blank" : undefined}
+      className="flex size-10 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-brand-50 hover:text-brand-700 focus-visible:outline-none focus-visible:shadow-focus"
+    >
+      <span aria-hidden="true">{children}</span>
+      <span className="sr-only">
+        {label}
+        {newTab && " (відкриється в новій вкладці)"}
+      </span>
+    </Link>
+    <ActionTip>{label}</ActionTip>
+  </span>
 );
 
 const KIND_STYLES: Record<
@@ -657,9 +824,11 @@ type LessonCardProps = {
   lesson: Lesson;
   studentCount: number;
   groupId: string;
+  /** Inside a lesson row: the row already shows the title and date, so the card drops its own header and frame. */
+  embedded?: boolean;
 };
 
-const LessonCard = ({ lesson, studentCount, groupId }: LessonCardProps) => {
+const LessonCard = ({ lesson, studentCount, groupId, embedded = false }: LessonCardProps) => {
   const [showAllWords, setShowAllWords] = useState(false);
   const [openTopicId, setOpenTopicId] = useState<string | null>(null);
   const topics = groupLessonWords(lesson);
@@ -676,7 +845,14 @@ const LessonCard = ({ lesson, studentCount, groupId }: LessonCardProps) => {
   const submitted = finishedCount(completions, lesson.id);
 
   return (
-    <article className="flex flex-col gap-5 rounded-card border-2 border-line bg-surface-card p-6">
+    <article
+      className={cn(
+        "flex flex-col gap-5",
+        embedded ? "px-6 pt-5 pb-5" : "rounded-card border-2 border-line bg-surface-card p-6",
+      )}
+    >
+      {/* In a row the header already says «здали 2 з 4», so the embedded card skips its own header. */}
+      {embedded ? null : (
       <header className="flex items-start gap-4">
         <span
           className={cn(
@@ -720,6 +896,7 @@ const LessonCard = ({ lesson, studentCount, groupId }: LessonCardProps) => {
           <SubmissionProgress submitted={submitted} expected={studentCount} />
         )}
       </header>
+      )}
 
       {lesson.note && (
         <p className="flex gap-2 rounded-[16px] bg-brand-50 px-4 py-3 text-sm text-ink">
@@ -735,7 +912,7 @@ const LessonCard = ({ lesson, studentCount, groupId }: LessonCardProps) => {
         </p>
       )}
 
-      <dl className="grid grid-cols-[6rem_1fr] items-start gap-x-4 gap-y-3 border-t-2 border-line pt-5">
+      <dl className={cn("grid grid-cols-[6rem_1fr] items-start gap-x-4 gap-y-3", !embedded && "border-t-2 border-line pt-5")}>
         <dt className="pt-1 text-sm font-bold text-ink-muted">
           Ігри{" "}
           <span className="font-semibold text-ink-subtle tabular-nums">
@@ -998,32 +1175,126 @@ const DictionaryCard = ({ group }: { group: Group }) => {
   const { dictionary } = groupDictionary(state, group);
   const words = dictionaryWordCount(dictionary);
   const folders = dictionary.folders.length;
+  const basePath = `/teacher/groups/${group.id}/dictionary`;
+  const [page, setPage] = useState(0);
+  const pageCount = Math.max(1, Math.ceil(folders / FOLDERS_PER_PAGE));
+  const shownPage = Math.min(page, pageCount - 1);
+  const pageFolders = dictionary.folders.slice(
+    shownPage * FOLDERS_PER_PAGE,
+    (shownPage + 1) * FOLDERS_PER_PAGE,
+  );
   return (
-    <Link
-      href={`/teacher/groups/${group.id}/dictionary`}
-      className="group flex items-center gap-3 rounded-card border-2 border-line bg-surface-card p-5 transition-colors hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
-    >
-      <span className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700">
-        <BookA aria-hidden="true" className="size-6" strokeWidth={2.25} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block font-display text-xl font-bold text-ink">
-          Словник
-        </span>
-        <span className="block text-sm text-ink-muted tabular-nums">
-          {words > 0
-            ? `${words} ${plural(words, "слово", "слова", "слів")} у ${folders} ${plural(folders, "папці", "папках", "папках")}`
-            : "Слова за папками: Unit 1, Професії…"}
-        </span>
-      </span>
-      <ChevronRight
-        aria-hidden="true"
-        className="size-5 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5"
-        strokeWidth={2.5}
-      />
-    </Link>
+    <section aria-labelledby="dictionary-heading" className="flex flex-col gap-4">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h2 id="dictionary-heading" className="font-display text-2xl font-bold text-ink">
+            Словник
+          </h2>
+          <p className="text-sm text-ink-muted tabular-nums">
+            {words > 0
+              ? `${words} ${plural(words, "слово", "слова", "слів")} у ${folders} ${plural(folders, "папці", "папках", "папках")}`
+              : "Слова за папками: Unit 1, Професії…"}
+          </p>
+        </div>
+        <Link
+          href={basePath}
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-brand-600 px-5 font-bold text-white transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
+        >
+          <BookA aria-hidden="true" className="size-5" strokeWidth={2.25} />
+          Керувати словником
+        </Link>
+      </div>
+      {folders === 0 ? (
+        <p className="rounded-card border-2 border-dashed border-line-strong p-6 text-center text-ink-muted">
+          Папки з’являться, щойно будуть уроки або юніти книги зі словами.
+        </p>
+      ) : (
+        <>
+        <ul className="grid grid-cols-2 gap-5 md:grid-cols-3 xl:grid-cols-4">
+          {pageFolders.map((folder) => (
+            <FolderTile
+              key={folder.id}
+              folder={folder}
+              tone={folderTone(dictionary.folders, folder)}
+              href={`${basePath}?folder=${encodeURIComponent(folder.id)}`}
+              selecting={false}
+              picked={false}
+              onPick={() => {}}
+              menu={null}
+            />
+          ))}
+        </ul>
+        {pageCount > 1 && (
+          <FolderPagination page={shownPage} pageCount={pageCount} total={folders} onChange={setPage} />
+        )}
+        </>
+      )}
+    </section>
   );
 };
+
+/** Folder tiles per page in the «Словник» tab: three rows of four on a wide screen. */
+const FOLDERS_PER_PAGE = 12;
+
+type FolderPaginationProps = {
+  page: number;
+  pageCount: number;
+  total: number;
+  onChange: (page: number) => void;
+};
+
+/** «← 1 2 3 →» under the folder tiles, with which folders are shown. */
+const FolderPagination = ({ page, pageCount, total, onChange }: FolderPaginationProps) => {
+  const first = page * FOLDERS_PER_PAGE + 1;
+  const last = Math.min(total, (page + 1) * FOLDERS_PER_PAGE);
+  const pageButton =
+    "grid size-10 place-items-center rounded-full text-sm font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-40";
+  return (
+    <nav aria-label="Сторінки папок" className="flex flex-wrap items-center justify-center gap-1">
+      <button
+        type="button"
+        aria-label="Попередня сторінка"
+        disabled={page === 0}
+        onClick={() => onChange(page - 1)}
+        className={cn(pageButton, "text-brand-700 hover:bg-brand-50")}
+      >
+        <ChevronLeft aria-hidden="true" className="size-5" strokeWidth={2.5} />
+      </button>
+      {Array.from({ length: pageCount }, (_, index) => (
+        <button
+          key={index}
+          type="button"
+          aria-label={`Сторінка ${index + 1}`}
+          aria-current={index === page ? "page" : undefined}
+          onClick={() => onChange(index)}
+          className={cn(
+            pageButton,
+            index === page
+              ? "bg-brand-600 text-white shadow-[0_3px_0_rgb(0_0_0/0.14)]"
+              : "text-ink hover:bg-brand-50",
+          )}
+        >
+          {index + 1}
+        </button>
+      ))}
+      <button
+        type="button"
+        aria-label="Наступна сторінка"
+        disabled={page === pageCount - 1}
+        onClick={() => onChange(page + 1)}
+        className={cn(pageButton, "text-brand-700 hover:bg-brand-50")}
+      >
+        <ChevronRight aria-hidden="true" className="size-5" strokeWidth={2.5} />
+      </button>
+      <p className="basis-full text-center text-xs font-semibold text-ink-muted tabular-nums">
+        Папки {first}–{last} з {total}
+      </p>
+    </nav>
+  );
+};
+
+/** Avatar rings for students, in turn: brand lilac, lime, pink. */
+const STUDENT_RINGS = ["bg-brand-300", "bg-lime-300", "bg-pink-100"];
 
 const StudentsCard = ({ group, onInvite }: StudentsCardProps) => {
   const { students, completions, practices } = useTeacherState();
@@ -1033,10 +1304,10 @@ const StudentsCard = ({ group, onInvite }: StudentsCardProps) => {
   const freeSlots = Math.max(group.studentCount - groupStudents.length, 0);
 
   return (
-    <Card className="p-6">
-      <h2 className="font-display text-xl font-bold text-ink">
+    <Card className="border-0 bg-transparent p-0">
+      <h2 className="font-display text-2xl font-bold text-ink">
         Учні{" "}
-        <span className="font-sans text-base font-semibold text-ink-subtle tabular-nums [-webkit-text-stroke:0]">
+        <span className="font-sans text-base font-semibold text-ink-muted tabular-nums [-webkit-text-stroke:0]">
           ({groupStudents.length} / {group.studentCount})
         </span>
       </h2>
@@ -1044,66 +1315,92 @@ const StudentsCard = ({ group, onInvite }: StudentsCardProps) => {
         Натисніть на учня, щоб побачити прогрес, слова й коли грали. Це бачите
         лише ви.
       </p>
-      <ul className="mb-4 flex flex-col gap-2">
-        {groupStudents.map((student) => {
-          const last = [
+      <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+        {groupStudents.map((student, index) => {
+          const played = [
             ...completions.filter(
               (completion) => completion.studentId === student.id,
             ),
             ...practices.filter(
               (practice) => practice.studentId === student.id,
             ),
-          ]
-            .map((item) => item.finishedAt)
-            .toSorted()
-            .at(-1);
+          ].map((item) => item.finishedAt);
+          const last = played.toSorted().at(-1);
           return (
-            <li key={student.id} className="flex items-center gap-1">
+            <li key={student.id} className="group/student relative">
               <Link
                 href={`/teacher/groups/${group.id}/students/${student.id}`}
-                className="flex min-w-0 flex-1 items-center gap-3 rounded-[16px] border-2 border-line px-3 py-2.5 transition-colors hover:border-brand-300 hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+                className="flex items-center gap-2.5 rounded-[16px] border-2 border-brand-200 bg-white px-3 py-2 transition-[border-color,transform] hover:-translate-y-0.5 hover:border-brand-400 focus-visible:outline-none focus-visible:shadow-focus"
               >
-                <GroupAvatar avatar={student.avatar} size="sm" />
+                <span
+                  className={cn(
+                    "shrink-0 rounded-full p-0.5",
+                    STUDENT_RINGS[index % STUDENT_RINGS.length],
+                  )}
+                >
+                  <GroupAvatar avatar={student.avatar} size="sm" className="rounded-full ring-2 ring-white" />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-ink">
+                  <span className="block truncate font-bold text-ink">
                     {student.name}
                   </span>
-                  <span className="block truncate text-xs text-ink-muted">
-                    {last
-                      ? `Востаннє: ${dateFormatter.format(new Date(last))}`
-                      : "Ще не грали"}
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-ink-muted">
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 tabular-nums",
+                        played.length > 0
+                          ? "bg-lime-200 text-lime-700"
+                          : "bg-brand-50 text-ink-muted",
+                      )}
+                    >
+                      {played.length}{" "}
+                      {plural(played.length, "гра", "гри", "ігор")}
+                    </span>
+                    <span className="truncate">
+                      {last
+                        ? `востаннє ${dateFormatter.format(new Date(last))}`
+                        : "ще не грали"}
+                    </span>
                   </span>
                 </span>
                 <ChevronRight
                   aria-hidden="true"
-                  className="size-4 shrink-0 text-ink-subtle"
+                  className="size-4 shrink-0 text-brand-300"
                   strokeWidth={2.5}
                 />
               </Link>
-              <DeleteStudentButton student={student} look="icon" />
+              <span className="absolute -top-2 -right-2 rounded-full bg-white opacity-0 shadow-[0_4px_12px_-4px_rgb(91_33_182/0.4)] transition-opacity group-focus-within/student:opacity-100 group-hover/student:opacity-100 [@media(hover:none)]:opacity-100">
+                <DeleteStudentButton student={student} look="icon" />
+              </span>
             </li>
           );
         })}
         {Array.from({ length: freeSlots }, (_, index) => (
           <li
             key={`free-${index}`}
-            className="flex items-center gap-3 rounded-[16px] border-2 border-dashed border-line-strong px-3 py-2.5"
+            className="flex items-center gap-2.5 rounded-[16px] border-2 border-dashed border-brand-300 bg-white/80 px-3 py-2"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-muted text-ink-subtle">
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-500">
               <UserRound
                 aria-hidden="true"
                 className="size-5"
-                strokeWidth={2.25}
+                strokeWidth={2}
               />
             </span>
-            <p className="text-sm font-bold text-ink-muted">Чекаємо на учня</p>
+            <p className="text-sm font-bold text-ink">Чекаємо на учня</p>
           </li>
         ))}
+        <li>
+          <button
+            type="button"
+            onClick={onInvite}
+            className="flex h-full w-full items-center justify-center gap-2 rounded-[16px] border-2 border-dashed border-brand-300 bg-white px-3 py-2 font-bold text-brand-700 shadow-[0_12px_26px_-18px_rgb(91_33_182/0.55)] transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+          >
+            <UserPlus aria-hidden="true" className="size-5" strokeWidth={2} />
+            Запросити учнів
+          </button>
+        </li>
       </ul>
-      <Button variant="secondary" onClick={onInvite} className="w-full">
-        <UserPlus aria-hidden="true" className="size-5" strokeWidth={2.25} />
-        Запросити учнів
-      </Button>
     </Card>
   );
 };
@@ -1116,7 +1413,7 @@ const FEEDBACK_FACES = [
 
 /** Parents get a personal link per child; the stats fill in once students and parents exist. */
 const ParentsCard = ({ studentCount }: { studentCount: number }) => (
-  <Card className="p-6">
+  <Card className="border-0 bg-transparent p-0">
     <h2 className="font-display text-xl font-bold text-ink">Батьки</h2>
     <p className="mt-1 mb-4 text-sm text-ink-muted">
       Кожна родина отримає особисте посилання на сторінку своєї дитини: що
@@ -1153,25 +1450,25 @@ const ParentsCard = ({ studentCount }: { studentCount: number }) => (
 
 const UNIT_STATUS_STYLES: Record<
   UnitStatus,
-  { label: string; icon: typeof Circle; className: string; iconClass: string }
+  { label: string; icon: typeof Circle | null; pill: string; iconClass: string }
 > = {
   done: {
     label: "пройдено",
     icon: CircleCheck,
-    className: "bg-lime-100 border-lime-300",
+    pill: "bg-lime-200 text-lime-700 hover:bg-lime-300",
     iconClass: "text-lime-700",
   },
   current: {
     label: "проходимо зараз",
     icon: CircleDot,
-    className: "bg-brand-100 border-brand-500",
-    iconClass: "text-brand-700",
+    pill: "bg-white text-brand-800 hover:bg-brand-100",
+    iconClass: "text-brand-600",
   },
   next: {
     label: "ще не почали",
-    icon: Circle,
-    className: "bg-surface-card border-line",
-    iconClass: "text-ink-subtle",
+    icon: null,
+    pill: "text-ink-muted hover:bg-white hover:text-brand-700",
+    iconClass: "",
   },
 };
 
@@ -1182,8 +1479,8 @@ type CourseProgressProps = {
 };
 
 /**
- * Units of the group's book as modules: the unit of the newest lesson is "now",
- * units that already had lessons are "done", the rest are "next".
+ * The «Книга» tab: units as a strip of pill tabs (done lime, now purple, next white), the chosen unit's topics
+ * underneath, and the course's grammar folded away at the bottom.
  */
 const CourseProgress = ({
   group,
@@ -1192,6 +1489,7 @@ const CourseProgress = ({
 }: CourseProgressProps) => {
   const { books, feedback } = useTeacherState();
   const [pickedUnitId, setPickedUnitId] = useState<string | null>(null);
+  const [view, setView] = useState<"book" | "mine">("book");
   const book = findBook(group.bookId, books);
   if (!book) return null;
 
@@ -1202,130 +1500,663 @@ const CourseProgress = ({
     feedback,
   });
   const share = Math.round((doneCount / Math.max(book.units.length, 1)) * 100);
+  const heldGrammar = new Set(heldLessons.flatMap(lessonGrammarTitles));
   const selectedId =
     pickedUnitId ??
     book.units.find((unit) => statusOf(unit.id) === "current")?.id ??
     book.units.find((unit) => statusOf(unit.id) === "next")?.id ??
     book.units[0]?.id;
   const selected = book.units.find((unit) => unit.id === selectedId);
+  const ownTopics = ownTopicsOf(lessons, heldLessons);
+  const mineSelected = view === "mine";
+  const viewTab = (active: boolean, activeTone: string) =>
+    cn(
+      "flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:shadow-focus",
+      active ? cn(activeTone, "shadow-[0_3px_0_rgb(0_0_0/0.14)]") : "text-ink-muted hover:text-ink",
+    );
 
   return (
     <section
       aria-labelledby="course-heading"
-      className="mb-6 rounded-card border-2 border-line bg-surface-card p-5"
+      className="relative"
     >
-      <div className="mb-4 flex items-center justify-between gap-6">
-        <h2
-          id="course-heading"
-          className="shrink-0 font-display text-xl font-bold text-ink"
-        >
-          Курс · {book.title}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <h2 id="course-heading" className="sr-only">
+          Теми групи
         </h2>
-        <div className="flex max-w-md flex-1 items-center gap-3">
+        <div role="tablist" aria-label="Книга чи мої теми" className="flex items-center gap-1 rounded-full bg-surface-muted p-1">
+          <button type="button" role="tab" aria-selected={!mineSelected} onClick={() => setView("book")} className={viewTab(!mineSelected, "bg-brand-600 text-white")}>
+            <BookOpen aria-hidden="true" className="size-4" strokeWidth={2.5} />
+            {book.title}
+          </button>
+          <button type="button" role="tab" aria-selected={mineSelected} onClick={() => setView("mine")} className={viewTab(mineSelected, "bg-peach-100 text-peach-700")}>
+            <Pencil aria-hidden="true" className="size-4" strokeWidth={2.5} />
+            Мої теми
+            {ownTopics.length > 0 && (
+              <span className={cn("rounded-full px-1.5 text-xs font-bold tabular-nums", mineSelected ? "bg-white/70 text-peach-700" : "bg-peach-100 text-peach-700")}>
+                {ownTopics.length}
+              </span>
+            )}
+          </button>
+        </div>
+        {!mineSelected && (
+        <div className="flex items-center gap-2.5 rounded-full bg-lime-300 py-1.5 pr-3.5 pl-2">
           <span
             role="progressbar"
             aria-label="Пройдено юнітів"
             aria-valuemin={0}
             aria-valuemax={book.units.length}
             aria-valuenow={doneCount}
-            className="h-3 flex-1 overflow-hidden rounded-full bg-surface-muted"
+            className="h-2 w-20 overflow-hidden rounded-full bg-white/70"
           >
             <span
-              className="block h-full rounded-full bg-lime-300"
+              className="block h-full rounded-full bg-lime-700"
               style={{ width: `${share}%` }}
             />
           </span>
-          <span className="shrink-0 text-sm font-bold text-ink tabular-nums">
-            Пройдено {doneCount} з {book.units.length}
+          <span className="text-sm font-bold text-lime-700 tabular-nums">
+            {doneCount} з {book.units.length} юнітів
           </span>
         </div>
+        )}
       </div>
-      <ol className="grid grid-cols-3 gap-3 xl:grid-cols-5">
+
+      {!mineSelected && (
+      <ul
+        role="tablist"
+        aria-label="Юніти книги"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      >
         {book.units.map((unit) => {
           const status = statusOf(unit.id);
           const style = UNIT_STATUS_STYLES[status];
-          const Icon = style.icon;
-          const topic = unitContents[unit.id]?.topic;
-          const { done, total } = progressOf(unit.id);
           const isSelected = unit.id === selectedId;
+          const content = unitContents[unit.id];
+          const progress = progressOf(unit.id);
+          const share = progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
           return (
-            <li key={unit.id}>
-              <button
-                type="button"
-                aria-pressed={isSelected}
-                aria-current={status === "current" ? "step" : undefined}
-                onClick={() => setPickedUnitId(unit.id)}
-                className={cn(
-                  "flex h-full min-h-24 w-full flex-col gap-1.5 rounded-[16px] border-2 p-3.5 text-left transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus",
-                  style.className,
-                  isSelected && "ring-2 ring-brand-600 ring-offset-2",
-                )}
-              >
-                <span className="flex items-center justify-between gap-1">
-                  <span className="font-display text-base font-bold text-ink">
-                    {unit.title}
+            <li
+              key={unit.id}
+              role="presentation"
+              className={cn(
+                "group/topic relative flex flex-col overflow-hidden rounded-[20px] border-2 bg-white transition-[border-color,transform,box-shadow] hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-18px_rgb(91_33_182/0.55)]",
+                isSelected
+                  ? "border-brand-600 shadow-[0_5px_0_rgb(0_0_0/0.14)]"
+                  : "border-brand-100 hover:border-brand-300",
+              )}
+            >
+              <div className={cn("relative flex h-20 items-center justify-center", UNIT_COVER_TONES[status])}>
+                <TopicCoverPicture
+                  coverKey={`unit:${unit.id}`}
+                  emoji={
+                    content?.topic
+                      ? coverEmojiFor([content.topic, ...(content.sections ?? []).flatMap((section) => [section.title, ...section.words])])
+                      : (unit.title.match(/\d+/)?.[0] ?? "✨")
+                  }
+                  label={unit.title}
+                  small
+                />
+                {status !== "next" && (
+                  <span
+                    className={cn(
+                      "absolute top-2 right-2 rounded-full px-2 py-0.5 text-xs font-bold",
+                      status === "done" ? "bg-lime-200 text-lime-700" : "bg-brand-600 text-white",
+                    )}
+                  >
+                    {status === "done" ? "✓ Пройдено" : "Зараз"}
                   </span>
-                  <Icon
-                    aria-hidden="true"
-                    className={cn("size-4 shrink-0", style.iconClass)}
-                    strokeWidth={2.5}
-                  />
-                </span>
-                <span className="line-clamp-2 text-sm text-ink-muted">
-                  {topic || "Тему ще не додано"}
-                </span>
-                {total > 0 ? (
-                  <span className="mt-auto flex items-center gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-card"
-                    >
+                )}
+              </div>
+              <div className="flex flex-1 flex-col gap-1 px-3 py-2.5">
+                {content?.topic ? (
+                  <>
+                    <span className="text-xs font-bold text-ink-muted">{unit.title}</span>
+                    <span lang="en" className="truncate font-display font-bold leading-tight text-ink">
+                      {content.topic}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="font-display font-bold leading-tight text-ink">{unit.title}</span>
+                    <span className="text-xs font-semibold text-ink-subtle">ще не заповнено</span>
+                  </>
+                )}
+                {progress.total > 0 && (
+                  <span className="mt-auto flex items-center gap-2 pt-1">
+                    <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-brand-50">
                       <span
-                        className="block h-full rounded-full bg-lime-700"
-                        style={{
-                          width: `${Math.round((done / total) * 100)}%`,
-                        }}
+                        className={cn("block h-full rounded-full", status === "done" ? "bg-lime-500" : "bg-brand-500")}
+                        style={{ width: `${share}%` }}
                       />
                     </span>
-                    <span className="text-xs font-bold text-ink tabular-nums">
-                      {done} з {total}
+                    <span className="text-xs font-bold text-ink-muted tabular-nums">
+                      {progress.done}/{progress.total}
                     </span>
-                    <span className="sr-only">тем пройдено, {style.label}</span>
-                  </span>
-                ) : (
-                  <span className="mt-auto text-xs font-semibold text-ink-subtle">
-                    {style.label}
                   </span>
                 )}
+              </div>
+              <button
+                type="button"
+                role="tab"
+                id={`unit-tab-${unit.id}`}
+                aria-selected={isSelected}
+                aria-controls="unit-panel"
+                onClick={() => setPickedUnitId(unit.id)}
+                className="absolute inset-0 rounded-[18px] focus-visible:outline-none focus-visible:shadow-focus"
+              >
+                <span className="sr-only">
+                  {unit.title}
+                  {content?.topic ? `: ${content.topic}` : ""}, {style.label}
+                </span>
               </button>
             </li>
           );
         })}
-      </ol>
-      {selected && (
+      </ul>
+      )}
+
+      {mineSelected && <MyTopics groupId={group.id} topics={ownTopics} />}
+
+      {selected && !mineSelected && (
         <UnitTopics
           groupId={group.id}
           bookId={book.id}
           unitId={selected.id}
           unitTitle={selected.title}
           content={unitContents[selected.id]}
+          progress={progressOf(selected.id)}
           isDone={(code) => sectionDone(selected.id, code)}
           isPlanned={(code) => sectionPlanned(selected.id, code)}
+          heldGrammar={heldGrammar}
         />
       )}
-      <BookOverview
-        units={book.units}
-        unitContents={unitContents}
-        heldLessons={heldLessons}
-      />
     </section>
   );
 };
 
-type BookOverviewProps = {
-  units: { id: string; title: string }[];
-  unitContents: Record<string, UnitContent>;
-  heldLessons: Lesson[];
+type OwnTopic = {
+  title: string;
+  /** The newest lesson or homework on the topic: new ones are copied from it. */
+  latest: Lesson;
+  /** Every lesson and homework on the topic, newest first. */
+  items: Lesson[];
+  lessonCount: number;
+  homeworkCount: number;
+  words: string[];
+  grammar: string[];
+  held: boolean;
+};
+
+/** The teacher's own lessons and homework (no book unit), one entry per topic, newest first. */
+const ownTopicsOf = (lessons: Lesson[], heldLessons: Lesson[]): OwnTopic[] => {
+  const byTitle = new Map<string, Lesson[]>();
+  for (const lesson of lessons) {
+    if (lesson.unitId) continue;
+    const key = lesson.topic.trim().toLowerCase();
+    byTitle.set(key, [...(byTitle.get(key) ?? []), lesson]);
+  }
+  return [...byTitle.values()]
+    .map((items) => {
+      const sorted = items.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+      const latest = sorted[0];
+      return {
+        title: latest.topic,
+        latest,
+        items: sorted,
+        lessonCount: items.filter((item) => item.kind === "lesson").length,
+        homeworkCount: items.filter((item) => item.kind === "homework").length,
+        words: [...new Set(items.flatMap((item) => item.words.map((word) => word.split("—")[0]?.trim() ?? word)))],
+        grammar: [...new Set(items.flatMap(lessonGrammarTitles))],
+        // Own topics may be homework only: a homework whose deadline passed counts as covered too.
+        held: items.some(
+          (item) =>
+            heldLessons.includes(item) ||
+            (item.kind === "homework" && item.dueDate !== null && daysUntil(item.dueDate) < 0),
+        ),
+      };
+    })
+    .toSorted((a, b) => b.latest.createdAt.localeCompare(a.latest.createdAt));
+};
+
+/** A unit card's cover by status: done lime, now lilac, not started beige. */
+const UNIT_COVER_TONES: Record<UnitStatus, string> = {
+  done: "bg-[linear-gradient(135deg,#d9f99d_0%,#f7fee7_100%)]",
+  current: "bg-[linear-gradient(135deg,#e4cbff_0%,#f3ebfe_100%)]",
+  next: "bg-surface-muted",
+};
+
+/** Cover backgrounds in turn: lilac, lime, peach. */
+const TOPIC_COVER_TONES = [
+  "bg-[linear-gradient(135deg,#e4cbff_0%,#f3ebfe_100%)]",
+  "bg-[linear-gradient(135deg,#d9f99d_0%,#f7fee7_100%)]",
+  "bg-[linear-gradient(135deg,#ffd8bd_0%,#ffe8d6_100%)]",
+];
+
+const COVER_SIDE = 900;
+
+/** The card's cover: the teacher's own picture if she put one, otherwise an emoji sticker; she can change it on hover. */
+type CoverPictureProps = {
+  /** Key in `topicCovers`: the own topic's title, or `unit:<id>` for a book unit. */
+  coverKey: string;
+  emoji: string;
+  /** Read out with the buttons: «для теми …». */
+  label: string;
+  small?: boolean;
+};
+
+const TopicCoverPicture = ({ coverKey, emoji, label, small = false }: CoverPictureProps) => {
+  const { topicCovers } = useTeacherState();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const photoId = topicCovers?.[topicCoverKey(coverKey)];
+
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const id = await savePhoto(await shrinkPhoto(file, COVER_SIDE));
+      setTopicCover(coverKey, id);
+      if (photoId) void deletePhoto(photoId);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = () => {
+    setTopicCover(coverKey, null);
+    if (photoId) void deletePhoto(photoId);
+  };
+
+  return (
+    <>
+      {photoId ? (
+        <HomeworkPhoto photoId={photoId} alt="" className="absolute inset-0 size-full" />
+      ) : (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "grid -rotate-6 place-items-center bg-white shadow-[0_5px_0_rgb(0_0_0/0.14)] transition-transform group-hover/topic:rotate-3",
+            small ? "size-11 rounded-[14px] text-2xl" : "size-16 rounded-[20px] text-4xl",
+          )}
+        >
+          {emoji}
+        </span>
+      )}
+      <span className="absolute top-2 left-2 z-10 flex gap-1.5 opacity-0 transition-opacity group-focus-within/topic:opacity-100 group-hover/topic:opacity-100 [@media(hover:none)]:opacity-100">
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          disabled={busy}
+          className="flex items-center gap-1 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-brand-700 shadow-[0_3px_0_rgb(0_0_0/0.14)] backdrop-blur transition-colors hover:bg-white focus-visible:outline-none focus-visible:shadow-focus disabled:opacity-60"
+        >
+          <ImagePlus aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
+          {busy ? "…" : small ? null : photoId ? "Змінити" : "Обкладинка"}
+          <span className="sr-only">{photoId ? "Змінити обкладинку" : "Поставити обкладинку"} для {label}</span>
+        </button>
+        {photoId && (
+          <button
+            type="button"
+            onClick={remove}
+            className="rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-ink-muted shadow-[0_3px_0_rgb(0_0_0/0.14)] backdrop-blur transition-colors hover:bg-white hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+          >
+            {small ? "×" : "Прибрати"}
+            <span className="sr-only"> обкладинку для {label}</span>
+          </button>
+        )}
+      </span>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden="true"
+        onChange={(event) => {
+          void pick(event.target.files?.[0]);
+          event.target.value = "";
+        }}
+      />
+    </>
+  );
+};
+
+/** «Мої теми»: what the teacher made herself, as cards with a picture cover; show, lesson and homework buttons under the text. */
+const MyTopics = ({ groupId, topics }: { groupId: string; topics: OwnTopic[] }) => {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const opened = topics.find((topic) => topic.latest.id === openId);
+  return (
+  <div className="mt-2">
+    <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <p className="text-sm font-semibold text-ink-muted">Уроки й домашні, які ви склали самі, не з книги.</p>
+      <Link
+        href={`/teacher/groups/${groupId}/lessons/new?kind=lesson`}
+        className="text-sm font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+      >
+        + Нова тема
+      </Link>
+    </div>
+    {topics.length === 0 ? (
+      <p className="rounded-[18px] bg-peach-100/60 px-4 py-3 text-sm text-ink-muted">
+        Тут з’являться уроки й домашні, які ви склали самі, не з книги.
+      </p>
+    ) : (
+      <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        {topics.map((topic, index) => {
+          const status = TOPIC_STATUS[topic.held ? "done" : "working"];
+          const fromHref = (kind: LessonKind) =>
+            `/teacher/groups/${groupId}/lessons/new?from=${topic.latest.id}&kind=${kind}`;
+          // The newest lesson of the topic goes on the class screen (homework has no slides).
+          const showLesson = topic.items.find((item) => item.kind === "lesson");
+          const counts = [
+            topic.lessonCount > 0 && `${topic.lessonCount} ${plural(topic.lessonCount, "урок", "уроки", "уроків")}`,
+            topic.homeworkCount > 0 &&
+              `${topic.homeworkCount} ${plural(topic.homeworkCount, "домашнє", "домашні", "домашніх")}`,
+          ].filter(Boolean);
+          return (
+            <li
+              key={topic.latest.id}
+              className="group/topic relative flex cursor-pointer flex-col overflow-hidden rounded-[22px] border-2 border-peach-100 bg-white transition-[border-color,box-shadow] duration-200 focus-within:border-peach-700/30 hover:border-peach-700/30 hover:shadow-[0_10px_24px_-16px_rgb(91_33_182/0.45)]"
+            >
+              <div className={cn("relative flex h-28 items-center justify-center", TOPIC_COVER_TONES[index % TOPIC_COVER_TONES.length])}>
+                <TopicCoverPicture
+                  coverKey={topic.title}
+                  emoji={coverEmojiFor([topic.title, ...topic.words])}
+                  label={`теми ${topic.title}`}
+                />
+                <span className={cn("absolute top-2.5 right-2.5 rounded-full px-2.5 py-0.5 text-xs font-bold", status.badge)}>
+                  {topic.held ? "✓ " : ""}
+                  {status.label}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-col gap-2 p-4">
+                <span lang="en" className="truncate font-display text-lg leading-tight font-bold text-ink">
+                  {topic.title}
+                </span>
+                {topic.words.length > 0 && (
+                  <span lang="en" className="flex flex-wrap gap-1">
+                    {topic.words.slice(0, WORDS_SHOWN).map((word) => (
+                      <span key={word} className="rounded-full border-2 border-line px-2 py-0.5 text-xs font-bold text-ink">
+                        {word}
+                      </span>
+                    ))}
+                    {topic.words.length > WORDS_SHOWN && (
+                      <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-bold text-brand-700">
+                        +{topic.words.length - WORDS_SHOWN}
+                      </span>
+                    )}
+                  </span>
+                )}
+                {topic.grammar.length > 0 && (
+                  <span lang="en" className="truncate text-sm font-semibold text-brand-700">
+                    {topic.grammar.join(" · ")}
+                  </span>
+                )}
+                <span className="mt-auto pt-1 text-xs font-semibold text-ink-muted">{counts.join(" · ")}</span>
+              </div>
+              {/* Always on view, under the text: on hover nothing slides over the grammar line. */}
+              <div className="relative z-10 grid grid-cols-2 gap-2.5 px-4 pb-4">
+                {showLesson && (
+                  <Link
+                    href={`/present/${groupId}/${showLesson.id}`}
+                    target="_blank"
+                    className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-full bg-brand-50 px-4 text-base font-bold text-brand-700 transition-[transform,background-color] hover:bg-brand-100 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+                  >
+                    <MonitorPlay aria-hidden="true" className="size-5" strokeWidth={2.5} />
+                    Показати класу
+                    <span className="sr-only"> тему {topic.title} класу (відкриється в новій вкладці)</span>
+                  </Link>
+                )}
+                <Link
+                  href={fromHref("lesson")}
+                  className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-brand-600 px-4 text-base font-bold text-white shadow-[0_3px_0_var(--color-brand-800)] transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+                >
+                  <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+                  Урок
+                  <span className="sr-only"> з теми {topic.title}</span>
+                </Link>
+                <Link
+                  href={fromHref("homework")}
+                  className="flex h-12 items-center justify-center gap-1.5 rounded-full bg-lime-500 px-4 text-base font-bold text-ink shadow-[0_3px_0_rgb(77_90_12/0.35)] transition-[transform,background-color] hover:bg-lime-400 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+                >
+                  <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+                  Домашнє
+                  <span className="sr-only"> з теми {topic.title}</span>
+                </Link>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenId(topic.latest.id)}
+                className="absolute inset-0 rounded-[20px] focus-visible:outline-none focus-visible:shadow-focus"
+              >
+                <span className="sr-only">Відкрити тему {topic.title}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    )}
+    {opened && (
+      <OwnTopicDialog groupId={groupId} topic={opened} onClose={() => setOpenId(null)} />
+    )}
+  </div>
+  );
+};
+
+/** A word as stored («kitchen — кухня»): the English part, which tells two entries apart. */
+const englishOf = (word: string) => (word.split("—")[0] ?? word).trim().toLowerCase();
+
+/** All of an own topic in one window: rename it, see and edit every word, open its lessons. */
+const OwnTopicDialog = ({
+  groupId,
+  topic,
+  onClose,
+}: {
+  groupId: string;
+  topic: OwnTopic;
+  onClose: () => void;
+}) => {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { topicCovers } = useTeacherState();
+  const [title, setTitle] = useState(topic.title);
+  const [term, setTerm] = useState("");
+  const [translation, setTranslation] = useState("");
+
+  useEffect(() => {
+    dialogRef.current?.showModal();
+  }, []);
+
+  const words = [
+    ...new Map(
+      topic.items.flatMap((item) => item.words).map((word) => [englishOf(word), word]),
+    ).values(),
+  ];
+
+  const rename = () => {
+    const next = title.trim();
+    if (!next || next === topic.title) {
+      setTitle(topic.title);
+      return;
+    }
+    topic.items.forEach((item) => updateLesson(item.id, { ...item, topic: next }));
+    const photoId = topicCovers?.[topicCoverKey(topic.title)];
+    if (photoId) {
+      setTopicCover(next, photoId);
+      setTopicCover(topic.title, null);
+    }
+  };
+  const removeWord = (word: string) => {
+    const key = englishOf(word);
+    topic.items.forEach((item) => {
+      if (!item.words.some((entry) => englishOf(entry) === key)) return;
+      updateLesson(item.id, { ...item, words: item.words.filter((entry) => englishOf(entry) !== key) });
+    });
+  };
+  const addWord = () => {
+    const english = term.trim();
+    if (!english || words.some((word) => englishOf(word) === english.toLowerCase())) return;
+    const entry = translation.trim() ? `${english} — ${translation.trim()}` : english;
+    updateLesson(topic.latest.id, { ...topic.latest, words: [...topic.latest.words, entry] });
+    setTerm("");
+    setTranslation("");
+  };
+  const fieldClass =
+    "h-9 min-w-0 rounded-full border-2 border-brand-200 bg-white px-3 text-sm font-semibold text-ink placeholder:text-ink-subtle focus:border-brand-500 focus:outline-none";
+
+  return (
+    <dialog
+      ref={dialogRef}
+      onClose={onClose}
+      aria-label={`Тема ${topic.title}`}
+      className="m-auto max-h-[calc(100dvh-3rem)] w-[min(44rem,calc(100vw-2rem))] max-w-none overflow-y-auto rounded-card bg-surface-card p-0 text-ink backdrop:bg-ink/40"
+    >
+      <div className="flex flex-col gap-5 p-6">
+        <div className="flex items-start gap-3">
+          <label className="min-w-0 flex-1">
+            <span className="mb-1 block text-xs font-bold tracking-wide text-ink-muted uppercase">Назва теми</span>
+            <input
+              lang="en"
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              onBlur={rename}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.currentTarget.blur();
+              }}
+              className="w-full rounded-[14px] border-2 border-transparent bg-transparent px-2 py-1 -ml-2 font-display text-2xl font-bold text-ink hover:border-brand-200 focus:border-brand-500 focus:outline-none"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => dialogRef.current?.close()}
+            className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+          >
+            <X aria-hidden="true" className="size-5" strokeWidth={2.5} />
+            <span className="sr-only">Закрити</span>
+          </button>
+        </div>
+
+        <section aria-labelledby="own-topic-words">
+          <h3 id="own-topic-words" className="mb-2 text-sm font-bold text-ink">
+            Слова <span className="font-semibold text-ink-subtle tabular-nums">({words.length})</span>
+          </h3>
+          {words.length === 0 ? (
+            <p className="text-sm text-ink-muted">Слів ще немає.</p>
+          ) : (
+            <ul className="grid gap-1.5 sm:grid-cols-2">
+              {words.map((word) => {
+                const [english, ukrainian] = word.split("—").map((part) => part.trim());
+                return (
+                  <li
+                    key={word}
+                    className="group/word flex items-center gap-2 rounded-[14px] border-2 border-brand-100 bg-white py-1.5 pr-1.5 pl-3"
+                  >
+                    <span className="min-w-0 flex-1 truncate text-sm">
+                      <span lang="en" className="font-bold text-ink">{english}</span>
+                      {ukrainian && <span className="text-ink-muted"> — {ukrainian}</span>}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => removeWord(word)}
+                      className="flex size-7 shrink-0 items-center justify-center rounded-full text-ink-subtle opacity-0 transition-opacity hover:bg-surface-muted hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:shadow-focus group-hover/word:opacity-100 [@media(hover:none)]:opacity-100"
+                    >
+                      <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                      <span className="sr-only">Прибрати слово {english}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              addWord();
+            }}
+            className="mt-3 flex flex-wrap items-center gap-2"
+          >
+            <input
+              lang="en"
+              value={term}
+              onChange={(event) => setTerm(event.target.value)}
+              placeholder="Нове слово"
+              aria-label="Нове слово англійською"
+              className={cn(fieldClass, "flex-1")}
+            />
+            <input
+              value={translation}
+              onChange={(event) => setTranslation(event.target.value)}
+              placeholder="Переклад"
+              aria-label="Переклад"
+              className={cn(fieldClass, "flex-1")}
+            />
+            <button
+              type="submit"
+              className="flex h-9 items-center gap-1 rounded-full bg-brand-600 px-4 text-sm font-bold text-white shadow-[0_5px_0_rgb(0_0_0/0.14)] transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+            >
+              <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+              Додати
+            </button>
+          </form>
+          <p className="mt-1.5 text-xs text-ink-muted">Нове слово додається в найновіший урок чи домашнє цієї теми.</p>
+        </section>
+
+        {topic.grammar.length > 0 && (
+          <section aria-labelledby="own-topic-grammar">
+            <h3 id="own-topic-grammar" className="mb-2 text-sm font-bold text-ink">Граматика</h3>
+            <span className="flex flex-wrap gap-1.5">
+              {topic.grammar.map((rule) => (
+                <span key={rule} lang="en" className="rounded-full bg-lime-100 px-3 py-1 text-sm font-bold text-lime-700">
+                  {rule}
+                </span>
+              ))}
+            </span>
+          </section>
+        )}
+
+        <section aria-labelledby="own-topic-lessons">
+          <h3 id="own-topic-lessons" className="mb-2 text-sm font-bold text-ink">Уроки й домашні</h3>
+          <ul className="flex flex-col gap-1.5">
+            {topic.items.map((item) => {
+              const day = lessonDay(item);
+              return (
+                <li key={item.id} className="flex items-center gap-2">
+                  <Link
+                    href={`/teacher/groups/${groupId}/lessons/new?edit=${item.id}`}
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] bg-surface-muted px-3 py-2 text-sm transition-colors hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+                  >
+                    <span
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-xs font-bold",
+                        item.kind === "lesson" ? "bg-brand-100 text-brand-700" : "bg-lime-300 text-lime-700",
+                      )}
+                    >
+                      {item.kind === "lesson" ? "Урок" : "Домашнє"}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-semibold text-ink">
+                      {day ? formatDueDate(day) : "без дати"} · {item.gameIds.length}{" "}
+                      {plural(item.gameIds.length, "гра", "гри", "ігор")} · {item.words.length}{" "}
+                      {plural(item.words.length, "слово", "слова", "слів")}
+                    </span>
+                    <Pencil aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" strokeWidth={2.25} />
+                    <span className="sr-only">Редагувати</span>
+                  </Link>
+                  {item.kind === "lesson" && (
+                    <Link
+                      href={`/present/${groupId}/${item.id}`}
+                      target="_blank"
+                      className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-brand-600 px-3.5 text-sm font-bold text-white transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
+                    >
+                      <MonitorPlay aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                      Показати
+                      <span className="sr-only"> урок {day ? formatDueDate(day) : ""} (відкриється в новій вкладці)</span>
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </dialog>
+  );
 };
 
 const lessonGrammarTitles = (lesson: Lesson) =>
@@ -1334,159 +2165,75 @@ const lessonGrammarTitles = (lesson: Lesson) =>
     .map((title) => title.trim())
     .filter(Boolean);
 
-/**
-  Which grammar the class has had, across units. Units and their topics are shown above.
-  Grammar counts as covered after any held lesson on it, from the book or the teacher's own topic.
-*/
-const BookOverview = ({
-  units,
-  unitContents,
-  heldLessons,
-}: BookOverviewProps) => {
-  const bookGrammar = [
-    ...new Set(
-      units.flatMap((unit) => {
-        const content = unitContents[unit.id];
-        return [
-          ...(content?.sections ?? []).map((section) => section.grammar ?? ""),
-          ...unitGrammars(content).map((block) => block.title),
-        ].filter(Boolean);
-      }),
-    ),
-  ];
-  const heldGrammar = new Set(heldLessons.flatMap(lessonGrammarTitles));
-  const offBookGrammar = [...heldGrammar].filter(
-    (title) => !bookGrammar.includes(title),
-  );
-  const grammarDone = bookGrammar.filter((title) => heldGrammar.has(title));
-
-  return (
-    <details className="group mt-4 rounded-[20px] bg-surface-muted">
-      <summary className="flex cursor-pointer list-none items-center gap-2 rounded-[20px] px-4 py-3 font-bold text-ink focus-visible:outline-none focus-visible:shadow-focus [&::-webkit-details-marker]:hidden">
-        <ChevronRight
-          aria-hidden="true"
-          className="size-4 text-brand-600 transition-transform group-open:rotate-90"
-          strokeWidth={2.5}
-        />
-        Граматика: пройдено {grammarDone.length} з {bookGrammar.length}
-        {offBookGrammar.length > 0 &&
-          ` · ще ${offBookGrammar.length} з уроків на свою тему`}
-      </summary>
-      <div className="px-4 pb-4">
-        <div className="grid gap-4 lg:grid-cols-2">
-          <GrammarList
-            title="Граматика книги"
-            titles={bookGrammar}
-            held={heldGrammar}
-            empty="Граматику ще не додано в юніти."
-          />
-          {offBookGrammar.length > 0 && (
-            <GrammarList
-              title="З ваших уроків на свою тему"
-              titles={offBookGrammar}
-              held={heldGrammar}
-            />
-          )}
-        </div>
-      </div>
-    </details>
-  );
-};
-
-type GrammarListProps = {
-  title: string;
-  titles: string[];
-  held: Set<string>;
-  empty?: string;
-};
-
-const GrammarList = ({ title, titles, held, empty }: GrammarListProps) => (
-  <div>
-    <p className="mb-1.5 text-xs font-bold tracking-wide text-ink-muted uppercase">
-      {title}
-    </p>
-    {titles.length > 0 ? (
-      <ul className="flex flex-wrap gap-1.5">
-        {titles.map((item) => {
-          const done = held.has(item);
-          return (
-            <li
-              key={item}
-              lang="en"
-              className={cn(
-                "rounded-full px-3 py-1 text-sm font-bold",
-                done
-                  ? "bg-lime-200 text-lime-700"
-                  : "bg-surface-card text-ink-muted",
-              )}
-            >
-              {done && <span aria-hidden="true">✓ </span>}
-              {item}
-              {done && (
-                <span className="sr-only" lang="uk">
-                  , пройдено
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    ) : (
-      <p className="text-sm text-ink-subtle">{empty}</p>
-    )}
-  </div>
-);
-
 type UnitTopicsProps = {
   groupId: string;
   bookId: string;
   unitId: string;
   unitTitle: string;
   content?: UnitContent;
+  progress: { done: number; total: number };
   isDone: (code: string) => boolean;
   isPlanned: (code: string) => boolean;
+  /** Grammar titles of held lessons: a unit's grammar counts as covered once any lesson took it. */
+  heldGrammar: Set<string>;
 };
 
-const WORDS_SHOWN = 6;
+const WORDS_SHOWN = 4;
 
 const TOPIC_STATUS = {
   done: {
     label: "Пройдено",
-    row: "border-lime-300 bg-lime-100",
-    badge: "bg-lime-300 text-ink",
+    code: "bg-lime-200 text-lime-700",
+    badge: "bg-lime-200 text-lime-700",
   },
   working: {
     label: "В роботі",
-    row: "border-brand-500 bg-brand-50",
-    badge: "bg-brand-600 text-white",
+    code: "bg-brand-600 text-white",
+    badge: "bg-brand-100 text-brand-700",
   },
   new: {
     label: "Ще не проходили",
-    row: "border-line bg-surface-card",
-    badge: "bg-surface-muted text-ink-muted",
+    code: "bg-brand-50 text-brand-700",
+    badge: "bg-brand-50 text-ink-muted",
   },
 } as const;
 
-/** The chosen unit's lessons 1.1, 1.2…: what's covered, what's next, and a lesson from any of them. */
+/** The chosen unit's lessons 1.1, 1.2…: what's covered, what's next; lesson and homework buttons show on hover or focus. */
 const UnitTopics = ({
   groupId,
   bookId,
   unitId,
   unitTitle,
   content,
+  progress,
   isDone,
   isPlanned,
+  heldGrammar,
 }: UnitTopicsProps) => {
   const sections = content?.sections ?? [];
+  const grammar = unitGrammars(content);
+  const sectionGrammar = [
+    ...new Set(sections.map((section) => section.grammar ?? "").filter(Boolean)),
+  ].filter((title) => !grammar.some((block) => block.title === title));
   return (
-    <div className="mt-4 rounded-[18px] bg-surface-muted p-4">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <h3 className="font-display text-base font-bold text-ink">
-          Теми {unitTitle}
+    <div
+      role="tabpanel"
+      id="unit-panel"
+      aria-labelledby={`unit-tab-${unitId}`}
+      className="mt-6"
+    >
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="font-display text-lg font-bold text-ink">
+          {unitTitle}
           {content?.topic && (
-            <span className="font-sans font-semibold text-ink-muted">
+            <span lang="en" className="text-brand-700">
               {" "}
               · {content.topic}
+            </span>
+          )}
+          {progress.total > 0 && (
+            <span className="ml-2 font-sans text-sm font-semibold text-ink-muted tabular-nums">
+              тем пройдено {progress.done} з {progress.total}
             </span>
           )}
         </h3>
@@ -1497,18 +2244,29 @@ const UnitTopics = ({
           Відкрити юніт →
         </Link>
       </div>
-      {sections.length === 0 ? (
-        <p className="text-sm text-ink-muted">
-          Тем ще немає.{" "}
+      {sections.length === 0 && grammar.length === 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[18px] bg-brand-50/70 px-5 py-4">
+          <p className="text-sm text-ink-muted">
+            <span className="block font-bold text-ink">Тем ще немає</span>
+            Заповніть юніт з PDF, і тут з’являться теми 1.1, 1.2…
+          </p>
           <Link
             href={`/teacher/books/${bookId}`}
-            className="font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+            className="flex items-center gap-1.5 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white shadow-[0_5px_0_rgb(0_0_0/0.14)] transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
           >
-            Заповніть юніт з PDF
+            <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+            Заповнити з PDF
           </Link>
-          , і тут з’являться теми 1.1, 1.2…
-        </p>
+        </div>
       ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="min-w-0">
+        <p className="mb-2 text-xs font-bold tracking-wide text-ink-muted uppercase">Теми</p>
+        {sections.length === 0 ? (
+          <p className="rounded-[18px] bg-brand-50/70 px-4 py-3 text-sm text-ink-muted">
+            Тем ще немає: додайте їх у юніті.
+          </p>
+        ) : (
         <ul className="flex flex-col gap-2">
           {sections.map((section) => {
             const status =
@@ -1525,74 +2283,135 @@ const UnitTopics = ({
             return (
               <li
                 key={section.id}
-                className={cn(
-                  "flex items-center gap-3 rounded-[16px] border-2 py-2.5 pr-2 pl-4",
-                  status.row,
-                )}
+                className="group/topic relative flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[18px] border-2 border-brand-100 bg-white py-2.5 pr-4 pl-2.5 transition-[border-color,box-shadow] focus-within:border-brand-300 focus-within:shadow-[0_8px_20px_-14px_rgb(91_33_182/0.5)] hover:border-brand-300 hover:shadow-[0_8px_20px_-14px_rgb(91_33_182/0.5)]"
               >
-                <span className="w-9 shrink-0 font-display font-bold text-ink tabular-nums">
+                <span
+                  className={cn(
+                    "grid h-10 w-12 shrink-0 place-items-center rounded-[12px] font-display font-bold tabular-nums",
+                    status.code,
+                  )}
+                >
                   {section.code}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <span lang="en" className="font-bold text-ink">
-                      {section.title || "Без назви"}
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-xs font-bold",
-                        status.badge,
-                      )}
-                    >
-                      {status.label}
-                    </span>
+                  <span lang="en" className="block truncate font-bold text-ink">
+                    {section.title || "Без назви"}
                   </span>
-                  <span className="mt-1 block text-sm text-ink-muted">
+                  <span className="block truncate text-sm text-ink-muted">
                     {section.words.length > 0 ? (
                       <>
-                        Слова:{" "}
-                        <span lang="en" className="text-ink">
+                        <span lang="en">
                           {section.words.slice(0, WORDS_SHOWN).join(", ")}
                         </span>
-                        {extraWords > 0 && ` і ще ${extraWords}`}
+                        {extraWords > 0 && ` +${extraWords}`}
                       </>
                     ) : (
                       "Слів у темі ще немає"
                     )}
+                    {section.grammar && (
+                      <>
+                        {" · "}
+                        <span lang="en" className="text-brand-700">
+                          {section.grammar}
+                        </span>
+                      </>
+                    )}
                   </span>
-                  {section.grammar && (
-                    <span className="block text-sm text-ink-muted">
-                      Граматика:{" "}
-                      <span lang="en" className="text-ink">
-                        {section.grammar}
-                      </span>
+                </span>
+                <span
+                  className={cn(
+                    "hidden shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold sm:inline",
+                    status.badge,
+                  )}
+                >
+                  {status.label}
+                </span>
+                <span className="absolute inset-y-0 right-0 flex items-center gap-2 rounded-r-[16px] bg-gradient-to-l from-white from-75% to-transparent pr-3 pl-10 opacity-0 transition-opacity duration-150 group-focus-within/topic:opacity-100 group-hover/topic:opacity-100 [@media(hover:none)]:static [@media(hover:none)]:basis-full [@media(hover:none)]:bg-none [@media(hover:none)]:p-0 [@media(hover:none)]:pl-16 [@media(hover:none)]:opacity-100">
+                  <Link
+                    href={createHref("lesson")}
+                    className="flex items-center gap-1 rounded-full bg-brand-600 px-3.5 py-1.5 text-sm font-bold text-white transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+                  >
+                    <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+                    Урок
+                    <span className="sr-only"> з теми {section.code}</span>
+                  </Link>
+                  <Link
+                    href={createHref("homework")}
+                    className="flex items-center gap-1 rounded-full bg-lime-500 px-3.5 py-1.5 text-sm font-bold text-ink transition-[transform,background-color] hover:bg-lime-400 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96]"
+                  >
+                    <Plus aria-hidden="true" className="size-4" strokeWidth={3} />
+                    Домашнє
+                    <span className="sr-only"> з теми {section.code}</span>
+                  </Link>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        )}
+        {sections.length > 0 && (
+          <p className="mt-2 flex items-center gap-1.5 text-xs text-ink-muted">
+            <span aria-hidden="true" className="relative inline-block size-4">
+              <Snowflake className="inset-0 size-4 text-brand-400" />
+            </span>
+            Наведіть на тему, щоб створити урок або домашнє: слова й граматика підтягнуться самі.
+          </p>
+        )}
+        </div>
+        <UnitGrammar blocks={grammar} extraTitles={sectionGrammar} held={heldGrammar} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+type UnitGrammarProps = {
+  blocks: GrammarBlock[];
+  /** Grammar named only in the contents (a topic row), with no rule written yet. */
+  extraTitles: string[];
+  held: Set<string>;
+};
+
+/** The unit's grammar beside its topics: each rule in a line, ticked once a held lesson covered it. */
+const UnitGrammar = ({ blocks, extraTitles, held }: UnitGrammarProps) => {
+  const items = [
+    ...blocks.map((block) => ({ title: block.title, rule: block.rule })),
+    ...extraTitles.map((title) => ({ title, rule: "" })),
+  ];
+  return (
+    <aside aria-labelledby="unit-grammar-heading" className="rounded-[20px] bg-brand-50 p-3">
+      <p
+        id="unit-grammar-heading"
+        className="mb-2 px-1 text-xs font-bold tracking-wide text-brand-700 uppercase"
+      >
+        Граматика юніту
+      </p>
+      {items.length === 0 ? (
+        <p className="px-1 pb-1 text-sm text-ink-muted">Граматику ще не додано.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {items.map((item) => {
+            const done = held.has(item.title);
+            return (
+              <li key={item.title} className="rounded-[14px] bg-white px-3 py-2.5">
+                <span className="flex items-start justify-between gap-2">
+                  <span lang="en" className="font-bold text-brand-800">
+                    {item.title}
+                  </span>
+                  {done && (
+                    <span className="shrink-0 rounded-full bg-lime-200 px-2 py-0.5 text-xs font-bold text-lime-700">
+                      ✓ пройдено
                     </span>
                   )}
                 </span>
-                <Link
-                  href={createHref("lesson")}
-                  className="shrink-0 rounded-full bg-brand-600 px-4 py-2 text-sm font-bold text-white transition-[transform,background-color] hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
-                >
-                  + Урок
-                  <span className="sr-only"> з теми {section.code}</span>
-                </Link>
-                <Link
-                  href={createHref("homework")}
-                  className="shrink-0 rounded-full border-2 border-lime-700/40 bg-lime-200 px-4 py-1.5 text-sm font-bold text-ink transition-[transform,background-color] hover:bg-lime-300 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97]"
-                >
-                  + Домашнє
-                  <span className="sr-only"> з теми {section.code}</span>
-                </Link>
+                {item.rule && (
+                  <span className="mt-0.5 line-clamp-2 block text-sm text-ink-muted">{item.rule}</span>
+                )}
               </li>
             );
           })}
         </ul>
       )}
-      {sections.length > 0 && (
-        <p className="mt-2 text-xs text-ink-muted">
-          Слова й граматика теми підтягнуться у форму самі.
-        </p>
-      )}
-    </div>
+    </aside>
   );
 };

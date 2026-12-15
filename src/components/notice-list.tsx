@@ -5,6 +5,7 @@ import {
   MessageCircle,
   Presentation,
   Snowflake,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -32,6 +33,10 @@ type NoticeListProps = {
   newIds: Set<string>;
   /** Classes for each row, so the children's screens can use their chunky panels. */
   itemClassName?: string;
+  /** Shows a cross on each row that deletes it. */
+  onDismiss?: (id: string) => void;
+  /** Called when a row's link is followed (e.g. to close a popup). */
+  onOpen?: () => void;
 };
 
 /** What happened, newest first; new items get a red dot. */
@@ -39,18 +44,22 @@ export const NoticeList = ({
   notices,
   newIds,
   itemClassName,
+  onDismiss,
+  onOpen,
 }: NoticeListProps) => (
   <ul className="flex flex-col gap-2">
     {notices.map((notice) => {
       const { icon: Icon, tone } = ICONS[notice.icon];
       const isNew = newIds.has(notice.id);
       return (
-        <li key={notice.id}>
+        <li key={notice.id} className="relative">
           <Link
             href={notice.href}
+            onClick={onOpen}
             className={cn(
               "flex items-center gap-3 rounded-[20px] border-2 border-line bg-surface-card p-3 transition-colors hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus",
               isNew && "border-pink-700/30 bg-pink-100/60",
+              onDismiss && "pr-12",
               itemClassName,
             )}
           >
@@ -79,6 +88,17 @@ export const NoticeList = ({
               </span>
             )}
           </Link>
+          {onDismiss && (
+            <button
+              type="button"
+              onClick={() => onDismiss(notice.id)}
+              aria-label={`Видалити: ${notice.who ? `${notice.who} ` : ""}${notice.text}`}
+              title="Видалити"
+              className="absolute top-1/2 right-2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full text-ink-subtle transition-colors hover:bg-pink-100 hover:text-pink-700 focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <X aria-hidden="true" className="size-4.5" strokeWidth={2.5} />
+            </button>
+          )}
         </li>
       );
     })}

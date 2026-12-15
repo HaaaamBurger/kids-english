@@ -20,12 +20,17 @@
   --color-brand-900: #52009a;
   --color-brand-950: #3d0073;
 
-  /* The second accent: lemon-lime #ddef00. */
-  --color-lime-100: #f9fcd0;
-  --color-lime-200: #eef77f;
-  --color-lime-300: #ddef00;
-  --color-lime-400: #c6d600;
+  /* The second accent: soft citrus lime #e2f47e, as on the brand posters (lime on lilac). */
+  --color-lime-100: #f7fcdc;
+  --color-lime-200: #edf9b4;
+  --color-lime-300: #e2f47e;
+  --color-lime-400: #d2e85a;
+  /* A brighter lime for buttons, so they stand out on the soft lime cards. */
+  --color-lime-500: #d6f03c;
   --color-lime-700: #4d5a0c;
+
+  /* Brand cream: text and Мішелька's fur on violet (5.1:1 on brand-600). */
+  --color-cream: #fff3df;
 
   --color-surface-page: #f7f5f0;
   --color-surface-card: #ffffff;

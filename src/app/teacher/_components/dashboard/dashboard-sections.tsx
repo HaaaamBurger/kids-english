@@ -68,7 +68,7 @@ export const Panel = ({
     id={id}
     aria-label={title}
     className={cn(
-      "flex flex-col rounded-[2rem] border-2 border-line bg-surface-card p-6",
+      "flex flex-col rounded-[2rem] border-2 border-white bg-white/75 p-6 shadow-[0_10px_30px_-20px_rgb(91_33_182/0.45)] backdrop-blur-xl",
       className,
     )}
   >
@@ -81,7 +81,7 @@ export const Panel = ({
       >
         <Icon aria-hidden="true" className="size-5" strokeWidth={2.25} />
       </span>
-      <h2 className="font-display text-xl font-bold text-ink">{title}</h2>
+      <h2 className="font-display text-lg font-bold text-ink">{title}</h2>
       {hint && <HintIcon text={hint} />}
       {action && (
         <div className="ml-auto flex items-center gap-2">{action}</div>
@@ -218,7 +218,7 @@ export const TodoCard = ({
       hint="Що знайшов кабінет: нові відповіді, дедлайни, уроки без плану. Нижче — ваші власні справи, можна прив’язати до групи; поставте галочку, коли зробите."
       action={
         total > 0 && (
-          <span className="rounded-full bg-surface-muted px-2.5 py-0.5 text-sm font-bold text-ink tabular-nums">
+          <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-sm font-bold text-brand-700 tabular-nums">
             {total}
           </span>
         )
@@ -1234,12 +1234,12 @@ export const RatingCard = ({
               ]}
             />
             {groups.length > 1 && (
-              <div className="min-w-0 flex-1">
+              <div className="ml-auto min-w-0">
                 <Select
                   aria-label="Група"
                   value={groupId}
                   onChange={(event) => setGroupId(event.target.value)}
-                  className={SMALL_SELECT}
+                  className={cn(SMALL_SELECT, "field-sizing-content w-auto max-w-full")}
                 >
                   <option value="all">Усі групи</option>
                   {groups.map((row) => (
@@ -1318,7 +1318,7 @@ export const EncourageCard = ({ scores }: { scores: StudentScore[] }) => {
       hint="Діти, які чекають на домашнє або давно не грали. Похваліть їх на уроці чи напишіть батькам — дітям це дуже допомагає."
     >
       {kids.length === 0 ? (
-        <p className="py-6 text-center font-semibold text-ink-muted">
+        <p className="py-6 text-center text-sm font-semibold text-ink-muted">
           Усі діти в ритмі 💪
         </p>
       ) : (

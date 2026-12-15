@@ -101,7 +101,7 @@ const FOLDER_TONES = [
 type FolderTone = (typeof FOLDER_TONES)[number];
 
 /** A folder keeps its colour everywhere: on its tile and on its word cards. */
-const folderTone = (
+export const folderTone = (
   folders: DictionaryFolder[],
   folder: DictionaryFolder,
 ): FolderTone =>
@@ -954,7 +954,7 @@ const PEEK_WORDS = 4;
  * the first words), and a front pocket with a tab that holds the title and the count.
  * On hover the sheets slide up a little, as if the folder is being opened.
  */
-const FolderTile = ({
+export const FolderTile = ({
   folder,
   tone,
   href,

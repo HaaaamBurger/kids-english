@@ -13,10 +13,13 @@ import { getSupabase } from "./supabase";
  * "form": «Обери форму», a sentence with a gap and the forms to choose from.
  * "write": «Напиши слово», the child types the English word.
  * "order": «Збери речення», the child taps the words (the options) into the right order.
+ * "sentence": «Напиши речення», the child sees the words scattered (the prompt) and types the sentence.
+ * "lava": «Підлога — лава», the English word (the prompt) and its Ukrainian translations to choose from.
+ * "match": «Перетягни до перекладу», the same English word → its translation, without the lava's timer.
  */
-export type LiveQuestionKind = "quiz" | "listen" | "form" | "write" | "order";
+export type LiveQuestionKind = "quiz" | "listen" | "form" | "write" | "order" | "sentence" | "lava" | "match";
 
-const KNOWN_KINDS: readonly string[] = ["quiz", "listen", "form", "write", "order", "video"];
+const KNOWN_KINDS: readonly string[] = ["quiz", "listen", "form", "write", "order", "sentence", "lava", "match", "video"];
 
 /** A device opened before an update may get a kind of question it doesn't know yet. */
 export const isKnownKind = (kind: string) => KNOWN_KINDS.includes(kind);
