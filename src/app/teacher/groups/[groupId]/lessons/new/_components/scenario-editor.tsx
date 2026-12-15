@@ -5,9 +5,17 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { CheckMark } from "@/components/ui/check-mark";
-import { Field, Select, TextInput } from "@/components/ui/field";
-import { parseBookPages, SCENARIO_STAGES, type ScenarioStageId } from "@/lib/lesson-scenario";
-import type { LessonScenario, Material } from "@/lib/teacher-store";
+import { Field, Select, TextArea, TextInput } from "@/components/ui/field";
+import {
+  dialogueToText,
+  parseBookPages,
+  parseDialogueLines,
+  SCENARIO_STAGES,
+  type ScenarioStageId,
+} from "@/lib/lesson-scenario";
+import type { LessonSong } from "@/lib/song";
+import type { HomeworkReview, LessonScenario, Material } from "@/lib/teacher-store";
+import { SongEditor, type SongDraft } from "./song-editor";
 
 /** What the form keeps while editing: a switched-off stage keeps its fields in case it comes back. */
 export type ScenarioDraft = {
@@ -16,32 +24,54 @@ export type ScenarioDraft = {
   /** Word topic of the warm-up cards; "" means all the lesson's words. */
   wordGroupId: string;
   warmupLinkId: string;
+  songOn: boolean;
+  song: SongDraft;
+  /** Extra songs the editor doesn't edit (a ready lesson's videos): kept as they are. */
+  moreSongs: LessonSong[];
   explainOn: boolean;
   grammar: boolean;
   bookPages: string;
   speakingOn: boolean;
   questions: string[];
+  dialogueSituation: string;
+  /** One line per reply: «Anna: Hello!». */
+  dialogueText: string;
   exitOn: boolean;
   exitTask: string;
+  /** «Ваше ДЗ» notes the editor doesn't edit yet: kept as they are. */
+  homeworkReview: HomeworkReview[];
 };
 
 export const SCENARIO_MAX_QUESTIONS = 10;
 const MAX_QUESTIONS = SCENARIO_MAX_QUESTIONS;
 export const SCENARIO_EXIT_MAX_LENGTH = 160;
 const EXIT_TASK_MAX_LENGTH = SCENARIO_EXIT_MAX_LENGTH;
+const DIALOGUE_MAX_LENGTH = 1500;
 
 export const toScenarioDraft = (scenario: LessonScenario | undefined): ScenarioDraft => ({
   warmupOn: Boolean(scenario?.warmup),
   flashcards: scenario?.warmup?.flashcards ?? true,
   wordGroupId: scenario?.warmup?.wordGroupId ?? "",
   warmupLinkId: scenario?.warmup?.link?.id ?? "",
+  songOn: Boolean(scenario?.song),
+  song: {
+    title: scenario?.song?.title ?? "",
+    url: scenario?.song?.url ?? "",
+    lyrics: scenario?.song?.lyrics ?? "",
+    words: scenario?.song?.words ?? [],
+    opensOnYouTube: scenario?.song?.opensOnYouTube,
+  },
+  moreSongs: scenario?.moreSongs ?? [],
   explainOn: Boolean(scenario?.explain),
   grammar: scenario?.explain?.grammar ?? true,
   bookPages: scenario?.explain?.bookPages ?? "",
   speakingOn: Boolean(scenario?.speaking),
   questions: scenario?.speaking?.questions ?? [],
+  dialogueSituation: scenario?.speaking?.dialogue?.situation ?? "",
+  dialogueText: dialogueToText(scenario?.speaking?.dialogue?.lines ?? []),
   exitOn: Boolean(scenario?.exitTask),
   exitTask: scenario?.exitTask ?? "",
+  homeworkReview: scenario?.homeworkReview ?? [],
 });
 
 /** Only the stages that are on and have something to show; undefined when there are none. */
@@ -61,17 +91,37 @@ export const fromScenarioDraft = (
             link,
           }
         : undefined,
+    song:
+      draft.songOn && hasSong(draft.song)
+        ? {
+            title: draft.song.title.trim(),
+            url: draft.song.url.trim() || undefined,
+            opensOnYouTube: draft.song.opensOnYouTube,
+            lyrics: draft.song.lyrics.trim(),
+            words: draft.song.words,
+          }
+        : undefined,
+    moreSongs: draft.songOn && draft.moreSongs.length > 0 ? draft.moreSongs : undefined,
     explain:
       draft.explainOn && ((draft.grammar && hasGrammar) || bookPages)
         ? { grammar: draft.grammar && hasGrammar, bookPages }
         : undefined,
-    speaking:
-      draft.speakingOn && draft.questions.length > 0
-        ? { questions: draft.questions }
-        : undefined,
+    speaking: draft.speakingOn ? speakingOf(draft) : undefined,
     exitTask: draft.exitOn ? draft.exitTask.trim() || undefined : undefined,
+    homeworkReview: draft.homeworkReview.length > 0 ? draft.homeworkReview : undefined,
   };
   return Object.values(scenario).some(Boolean) ? scenario : undefined;
+};
+
+/** A song is kept with its lyrics taken apart, or just a link to listen to (its words may come later). */
+const hasSong = (song: SongDraft) =>
+  Boolean(song.url.trim()) || (Boolean(song.lyrics.trim()) && song.words.length > 0);
+
+const speakingOf = (draft: ScenarioDraft): LessonScenario["speaking"] => {
+  const lines = parseDialogueLines(draft.dialogueText);
+  const dialogue = lines.length > 0 ? { situation: draft.dialogueSituation.trim(), lines } : undefined;
+  if (draft.questions.length === 0 && !dialogue) return undefined;
+  return { questions: draft.questions, dialogue };
 };
 
 type ScenarioEditorProps = {
@@ -153,6 +203,15 @@ export const ScenarioEditor = ({
       </StageRow>
 
       <StageRow
+        stage="song"
+        checked={draft.songOn}
+        onToggle={() => onChange({ songOn: !draft.songOn })}
+        summary="Слухаємо пісню й розбираємо слова та сленг: переклад при наведенні, гра «знайди слово»."
+      >
+        <SongEditor draft={draft.song} onChange={(patch) => onChange({ song: { ...draft.song, ...patch } })} />
+      </StageRow>
+
+      <StageRow
         stage="explain"
         checked={draft.explainOn}
         onToggle={() => onChange({ explainOn: !draft.explainOn })}
@@ -202,12 +261,38 @@ export const ScenarioEditor = ({
         stage="speaking"
         checked={draft.speakingOn}
         onToggle={() => onChange({ speakingOn: !draft.speakingOn })}
-        summary="Питання на екрані, ви відмічаєте, хто відповів."
+        summary="Питання на екрані, ви відмічаєте, хто відповів. І діалог-ситуація, яку діти розігрують."
       >
         <QuestionsEditor
           questions={draft.questions}
           onChange={(questions) => onChange({ questions })}
         />
+        <Field label="Ситуація для діалогу" htmlFor="scenario-situation" hint="Українською, коротко: де і хто говорить.">
+          <TextInput
+            id="scenario-situation"
+            value={draft.dialogueSituation}
+            maxLength={EXIT_TASK_MAX_LENGTH}
+            onChange={(event) => onChange({ dialogueSituation: event.target.value })}
+            autoComplete="off"
+            placeholder="Ви на різдвяному ярмарку і вибираєте подарунок."
+            aria-describedby="scenario-situation-hint"
+          />
+        </Field>
+        <Field
+          label="Діалог"
+          htmlFor="scenario-dialogue"
+          hint="Кожна репліка з нового рядка: «Ім'я: текст». На уроці репліки з'являються по одній."
+        >
+          <TextArea
+            id="scenario-dialogue"
+            rows={6}
+            value={draft.dialogueText}
+            maxLength={DIALOGUE_MAX_LENGTH}
+            onChange={(event) => onChange({ dialogueText: event.target.value })}
+            placeholder={"Anna: What do you want for Christmas?\nTom: I want a new bike!"}
+            aria-describedby="scenario-dialogue-hint"
+          />
+        </Field>
       </StageRow>
 
       <StageRow

@@ -139,7 +139,7 @@ export const GroupForm = ({
   };
 
   return (
-    <>
+    <div className="mx-auto w-full max-w-4xl">
       <PageHeader title={title} description={description} back={back} />
 
       <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-6">
@@ -413,7 +413,7 @@ export const GroupForm = ({
           <Button type="submit">{submitLabel}</Button>
         </div>
       </form>
-    </>
+    </div>
   );
 };
 

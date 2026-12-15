@@ -26,7 +26,7 @@ export const GroupRail = ({ groups, activeId }: GroupRailProps) => {
   return (
     <nav
       aria-label="Мої групи"
-      className="sticky top-6 flex w-[72px] shrink-0 flex-col items-center gap-3 self-start rounded-[28px] border-2 border-white/70 bg-white/70 py-4 backdrop-blur-xl"
+      className="sticky top-6 z-20 hidden w-[72px] shrink-0 md:flex flex-col items-center gap-3 self-start rounded-[28px] border-2 border-white/70 bg-white/70 py-4 backdrop-blur-xl"
     >
       {today.length > 0 && (
         <span className="text-[10px] font-bold tracking-wide text-ink-muted uppercase">Сьогодні</span>

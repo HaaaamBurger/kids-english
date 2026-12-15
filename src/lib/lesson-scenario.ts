@@ -1,6 +1,7 @@
 import { GRAMMAR_TEMPLATES } from "./catalog/grammar-templates";
 import {
   unitGrammars,
+  type DialogueLine,
   type GrammarBlock,
   type Lesson,
   type LessonScenario,
@@ -9,10 +10,12 @@ import {
 
 export type ScenarioStageId =
   | "warmup"
+  | "song"
   | "explain"
   | "games"
   | "speaking"
-  | "exit";
+  | "exit"
+  | "review";
 
 export const SCENARIO_STAGES: {
   id: ScenarioStageId;
@@ -20,10 +23,12 @@ export const SCENARIO_STAGES: {
   emoji: string;
 }[] = [
   { id: "warmup", title: "Розминка", emoji: "🎵" },
+  { id: "song", title: "Пісня", emoji: "🎧" },
   { id: "explain", title: "Пояснення", emoji: "💡" },
   { id: "games", title: "Ігри", emoji: "🎮" },
   { id: "speaking", title: "Говоріння", emoji: "🗣️" },
   { id: "exit", title: "Вихідне завдання", emoji: "🚪" },
+  { id: "review", title: "Ваше ДЗ", emoji: "📝" },
 ];
 
 const MAX_PAGE = 999;
@@ -54,6 +59,8 @@ const isStageOn = (
   switch (id) {
     case "warmup":
       return Boolean(scenario.warmup?.flashcards || scenario.warmup?.link);
+    case "song":
+      return Boolean(scenario.song?.lyrics.trim() || scenario.song?.url?.trim()) || (scenario.moreSongs?.length ?? 0) > 0;
     case "explain":
       return Boolean(
         (scenario.explain?.grammar && lesson.grammarTopic) ||
@@ -62,9 +69,11 @@ const isStageOn = (
     case "games":
       return lesson.gameIds.length > 0;
     case "speaking":
-      return (scenario.speaking?.questions.length ?? 0) > 0;
+      return (scenario.speaking?.questions.length ?? 0) > 0 || (scenario.speaking?.dialogue?.lines.length ?? 0) > 0;
     case "exit":
       return Boolean(scenario.exitTask?.trim());
+    case "review":
+      return (scenario.homeworkReview?.length ?? 0) > 0;
   }
 };
 
@@ -108,3 +117,22 @@ export const lessonGrammarCards = (
       : [{ title, rule: "", examples: [] }];
   });
 };
+
+const DIALOGUE_LINE = /^\s*([^:]{1,24}):\s*(.+)$/;
+
+/** «Anna: Hello!» per line → a dialogue line; a line without «Name:» continues the speaker before it. */
+export const parseDialogueLines = (text: string): DialogueLine[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .reduce<DialogueLine[]>((lines, line) => {
+      const match = DIALOGUE_LINE.exec(line);
+      if (match) return [...lines, { speaker: match[1]!.trim(), text: match[2]!.trim() }];
+      const last = lines.at(-1);
+      if (!last) return [{ speaker: "A", text: line }];
+      return [...lines.slice(0, -1), { ...last, text: `${last.text} ${line}` }];
+    }, []);
+
+export const dialogueToText = (lines: DialogueLine[]) =>
+  lines.map((line) => `${line.speaker}: ${line.text}`).join("\n");

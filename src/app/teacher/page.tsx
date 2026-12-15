@@ -6,7 +6,8 @@ import { useState } from "react";
 import { Squiggle } from "@/components/squiggle";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { useSavedTeacherName } from "@/lib/teacher-name";
+import { useAuth } from "@/lib/auth-session";
+import { useTeacherName } from "@/lib/teacher-name";
 import {
   useIsClient,
   useTeacherState,
@@ -31,12 +32,6 @@ import {
 const greetingFor = (hour: number) =>
   hour < 12 ? "Доброго ранку" : hour < 18 ? "Добрий день" : "Добрий вечір";
 
-const todayFormatter = new Intl.DateTimeFormat("uk-UA", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
-
 /**
  * The cabinet's home, most urgent first: Мішелька with today, the week, the groups' progress;
  * on the right what to do, whom to cheer on, and who is on top. Built to stay tidy with one group or fifteen.
@@ -45,8 +40,8 @@ const TeacherDashboardPage = () => {
   const state = useTeacherState();
   const { groups, lessons } = state;
   const isClient = useIsClient();
-  // Only the name she typed herself: a guess from the email shows her login, not her name.
-  const name = useSavedTeacherName();
+  const auth = useAuth();
+  const name = useTeacherName(auth.status === "teacher" ? auth.email : null);
   const [query, setQuery] = useState("");
   const [now] = useState(() => Date.now());
 
@@ -74,13 +69,23 @@ const TeacherDashboardPage = () => {
   );
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="relative isolate flex flex-col gap-4">
+      {/* Colour under the glassy cards, as on the group page. */}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-x-8 -inset-y-6 -z-10"
+      >
+        <span className="absolute top-[22rem] -left-10 size-[30rem] rounded-full bg-brand-300/70 blur-3xl" />
+        <span className="absolute top-10 -right-10 size-[26rem] rounded-full bg-lime-300/80 blur-3xl" />
+        <span className="absolute top-[50%] left-1/3 size-[28rem] rounded-full bg-pink-200/70 blur-3xl" />
+        <span className="absolute bottom-0 right-1/4 size-96 rounded-full bg-brand-300/60 blur-3xl" />
+      </span>
       <div className="grid grid-cols-[minmax(0,1fr)_27rem] items-start gap-4">
         <div className="flex min-w-0 flex-col gap-4">
           <MishelkaCard
             greeting={greetingFor(new Date(now).getHours())}
             name={name}
-            dateLabel={todayFormatter.format(now)}
+            date={now}
             slots={slots}
             firstGroupId={groups[0]?.id}
           />
@@ -117,14 +122,14 @@ const TeacherDashboardPage = () => {
 type SearchFieldProps = { value: string; onChange: (value: string) => void };
 
 const SearchField = ({ value, onChange }: SearchFieldProps) => (
-  <label className="flex h-10 w-48 items-center gap-1.5 rounded-full border-2 border-line bg-surface-card px-3 focus-within:border-brand-400 focus-within:shadow-focus">
+  <label className="flex h-10 w-64 items-center gap-1.5 rounded-full border-2 border-line bg-surface-card px-3 focus-within:border-brand-400 focus-within:shadow-focus">
     <Search aria-hidden="true" className="size-4 shrink-0 text-ink-subtle" />
     <span className="sr-only">Пошук</span>
     <input
       type="search"
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      placeholder="Група, тема чи слово"
+      placeholder="Пошук"
       title="Пошук: група, тема чи слово"
       className="w-full min-w-0 truncate bg-transparent text-sm font-semibold text-ink placeholder:text-ink-subtle focus:outline-none"
     />

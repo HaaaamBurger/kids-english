@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, SendHorizontal, Volume2 } from "lucide-react";
+import { ArrowLeft, RotateCcw, SendHorizontal, Volume2 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -31,8 +31,9 @@ export const useLiveRoom = (groupId: string, studentId: string | null) => {
 
   useEffect(() => {
     if (!studentId) return;
-    // After the teacher's screen closed (or reloaded), say hello again to the next one.
-    let greeted = true;
+    // Say hello on the first message from the teacher's screen, and again after it closed or reloaded:
+    // a hello sent before her room was open is lost.
+    let greeted = false;
     const joined = joinLiveRoom(
       groupId,
       (message) => {
@@ -154,6 +155,12 @@ export const LiveAnswer = () => {
     setPicked({ ...picked, [pickKey]: choice });
     answer(question.game, question.round, choice);
   };
+  /** Picked by mistake: until the teacher shows the answer, the child can take it back and answer again. */
+  const changeAnswer = () => {
+    if (!mine || correct) return;
+    setPicked(Object.fromEntries(Object.entries(picked).filter(([key]) => key !== pickKey)));
+    if (question.typed) setDraft({ key: pickKey, text: mine });
+  };
   // Unsent text belongs to its question: a new question starts empty.
   const draftText = draft.key === pickKey ? draft.text : "";
   const builtOrder = built.key === pickKey ? built.order : [];
@@ -185,10 +192,25 @@ export const LiveAnswer = () => {
         </h1>
       ) : question.kind === "order" ? (
         <h1 className="font-display text-3xl font-bold text-ink">Збери речення 🧱</h1>
+      ) : question.kind === "sentence" ? (
+        <h1 className="font-display text-3xl font-bold text-ink">
+          <span className="block text-lg text-ink-muted">Напиши речення 📝</span>
+          <span lang="en">{question.prompt}</span>
+        </h1>
       ) : question.kind === "form" ? (
         <h1 lang="en" className="font-display text-4xl leading-snug font-bold text-ink">
           <span lang="uk" className="block text-lg text-ink-muted">Обери правильне слово</span>
           {question.prompt.replace("___", correct ? `[${correct}]` : "_____")}
+        </h1>
+      ) : question.kind === "lava" ? (
+        <h1 className="font-display text-4xl font-bold text-ink">
+          <span className="block text-lg text-ink-muted">Підлога — лава 🌋 Обери переклад</span>
+          <span lang="en">{question.prompt}</span>
+        </h1>
+      ) : question.kind === "match" ? (
+        <h1 className="font-display text-4xl font-bold text-ink">
+          <span className="block text-lg text-ink-muted">Знайди переклад 🧲</span>
+          <span lang="en">{question.prompt}</span>
         </h1>
       ) : question.kind === "quiz" ? (
         <h1 className="font-display text-4xl font-bold text-ink">
@@ -283,6 +305,16 @@ export const LiveAnswer = () => {
             ? "Відповідь прийнято ✓ Чекаємо на інших…"
             : ""}
       </p>
+      {mine && !correct && (
+        <button
+          type="button"
+          onClick={changeAnswer}
+          className="inline-flex items-center gap-2 rounded-full border-2 border-line-strong bg-surface-card px-5 py-2.5 text-lg font-bold text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus"
+        >
+          <RotateCcw aria-hidden="true" className="size-5" strokeWidth={2.5} />
+          Змінити відповідь
+        </button>
+      )}
     </Frame>
   );
 };

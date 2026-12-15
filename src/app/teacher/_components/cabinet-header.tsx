@@ -14,14 +14,14 @@ import {
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { BrandCubes } from "@/components/brand-mark";
+import { YapigoLogo } from "@/components/yapigo-logo";
 import { signOut, useAuth } from "@/lib/auth-session";
 import { cn } from "@/lib/cn";
 import { retrySync, useSyncStatus } from "@/lib/db-sync";
-import { teacherNotices, unseenNotices } from "@/lib/notifications";
 import { useTeacherName } from "@/lib/teacher-name";
 import { NameEditor } from "./name-editor";
-import { useIsClient, useTeacherState } from "@/lib/teacher-store";
+import { TeacherNoticeBell } from "./notice-bell";
+import { useIsClient } from "@/lib/teacher-store";
 
 type NavItem = {
   href: string;
@@ -29,6 +29,10 @@ type NavItem = {
   icon: LucideIcon;
   isActive: (path: string) => boolean;
 };
+
+/** The white card the bar sits on: the logo cuts its letter gaps in this colour. */
+const HEADER_SURFACE = "#ffffff";
+const CABINET_TAG = "teachers";
 
 const NAV_ITEMS: NavItem[] = [
   {
@@ -65,26 +69,19 @@ export const CabinetHeader = () => (
 
 /** The bar itself; the layout shows it with an empty path while the real one streams in. */
 export const CabinetHeaderBar = ({ pathname }: { pathname: string }) => {
-  const state = useTeacherState();
-  const isClient = useIsClient();
-  const unread = isClient
-    ? unseenNotices(teacherNotices(state), state.notificationsSeenAt).length
-    : 0;
-
   return (
-    <header className="relative z-30 flex items-center gap-4 py-3 text-ink">
+    <header className="relative z-30 flex items-center gap-1 py-3 text-ink sm:gap-2 md:gap-4">
       <Link
         href="/teacher"
-        className="flex shrink-0 items-center gap-2.5 rounded-full pr-2 focus-visible:outline-none focus-visible:shadow-focus"
+        className="flex shrink-0 items-center gap-2 rounded-full pr-2 focus-visible:outline-none focus-visible:shadow-focus"
       >
-        <span className="flex size-11 items-center justify-center rounded-full bg-lime-300">
-          <BrandCubes />
-        </span>
-        <span className="flex flex-col leading-none">
-          <span className="font-display text-xl font-bold">Kids English</span>
-          <span className="mt-0.5 text-xs font-bold text-brand-600">
-            Кабінет вчителя
-          </span>
+        <YapigoLogo background={HEADER_SURFACE} isDecorated={false} className="h-12 w-auto" />
+        <span
+          aria-label="Кабінет вчителя"
+          className="hidden items-center gap-2 text-sm font-bold text-brand-500 lg:flex"
+        >
+          <span aria-hidden="true" className="h-6 w-px bg-line" />
+          {CABINET_TAG}
         </span>
       </Link>
 
@@ -94,14 +91,13 @@ export const CabinetHeaderBar = ({ pathname }: { pathname: string }) => {
       >
         {NAV_ITEMS.map(({ href, label, icon: Icon, isActive }) => {
           const active = isActive(pathname);
-          const badge = href === "/teacher/inbox" && unread > 0 ? unread : 0;
           return (
             <div key={href} className="relative flex items-center">
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:shadow-focus",
+                  "relative flex items-center gap-2 rounded-full px-2.5 py-2.5 text-sm font-bold transition-colors sm:px-3 lg:px-4 focus-visible:outline-none focus-visible:shadow-focus",
                   active
                     ? "bg-brand-100 text-brand-800"
                     : "text-ink-muted hover:bg-surface-muted hover:text-ink",
@@ -112,13 +108,7 @@ export const CabinetHeaderBar = ({ pathname }: { pathname: string }) => {
                   className="size-4.5"
                   strokeWidth={2.25}
                 />
-                {label}
-                {badge > 0 && (
-                  <span className="flex min-w-5 items-center justify-center rounded-full bg-pink-500 px-1 text-[11px] font-extrabold text-white tabular-nums">
-                    {badge > 9 ? "9+" : badge}
-                    <span className="sr-only"> нових</span>
-                  </span>
-                )}
+                <span className="sr-only lg:not-sr-only">{label}</span>
               </Link>
             </div>
           );
@@ -127,11 +117,12 @@ export const CabinetHeaderBar = ({ pathname }: { pathname: string }) => {
 
       <Link
         href="/library"
-        className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-sm font-bold text-ink-muted transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+        className="hidden shrink-0 items-center gap-1 rounded-full px-3 py-2 text-sm font-bold text-ink-muted transition-colors hover:bg-surface-muted md:flex hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
       >
         На сайт
         <ArrowUpRight aria-hidden="true" className="size-4" strokeWidth={2.5} />
       </Link>
+      <TeacherNoticeBell />
       <AccountMenu />
     </header>
   );
@@ -198,7 +189,7 @@ const AccountMenu = () => {
             <span className="absolute -top-0.5 -right-0.5 size-3 rounded-full bg-pink-500 ring-2 ring-surface-card" />
           )}
         </span>
-        <span className="flex flex-col items-start leading-tight">
+        <span className="sr-only flex-col items-start leading-tight lg:not-sr-only lg:flex">
           <span className="text-sm font-bold">Привіт, {teacherName}!</span>
           <span className="max-w-36 truncate text-xs text-ink-muted">
             {failed ? "Не збереглося" : "Вчителька англійської"}
@@ -207,7 +198,7 @@ const AccountMenu = () => {
         <ChevronDown
           aria-hidden="true"
           className={cn(
-            "size-4 text-ink-subtle transition-transform",
+            "hidden size-4 text-ink-subtle transition-transform sm:block",
             open && "rotate-180",
           )}
           strokeWidth={2.5}

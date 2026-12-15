@@ -132,6 +132,20 @@ const PREVIEWS: Record<GameId, () => ReactNode> = {
       <Block tone="brand" />
     </div>
   ),
+  alias: () => (
+    <div className="flex flex-col items-center gap-1">
+      <span className="text-2xl leading-none">💬</span>
+      <Block tone="brand" className="w-20">snowman</Block>
+    </div>
+  ),
+  "word-bomb": () => <span className="text-4xl leading-none">💣</span>,
+  "drag-match": () => (
+    <div className="flex flex-col items-center gap-1.5">
+      <Block tone="brand" className="w-16 -rotate-3">star</Block>
+      <span className="text-sm leading-none">↓</span>
+      <Block className="w-16 border-dashed">зірка</Block>
+    </div>
+  ),
   "lava-floor": () => (
     <div className="relative flex h-full w-full flex-col items-center justify-end">
       <span className="absolute top-2 right-3 rounded-full bg-surface-card px-2 text-[11px] font-extrabold text-ink">

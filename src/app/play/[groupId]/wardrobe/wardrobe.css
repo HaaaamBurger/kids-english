@@ -1,0 +1,204 @@
+/*
+  Kubik in 3D: plain CSS boxes, no 3D library. Only transform and opacity move.
+  A plain stylesheet, not a CSS module: next.config sends every *.css through the Tailwind loader.
+*/
+
+.kubik-stage {
+  perspective: 1100px;
+  perspective-origin: 50% 35%;
+  touch-action: pan-y;
+  cursor: grab;
+}
+
+.kubik-stage:active {
+  cursor: grabbing;
+}
+
+.kubik-hop,
+.kubik-scene,
+.kubik-part,
+.kubik-box {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.kubik-hop {
+  left: 50%;
+  bottom: 0;
+  width: 0;
+  height: 0;
+}
+
+.kubik-hopping {
+  animation: gear-hop 520ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.kubik-scene {
+  inset: 0;
+  transition: transform 420ms cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.kubik-dragging {
+  transition: none;
+}
+
+.kubik-face {
+  position: absolute;
+  backface-visibility: hidden;
+  overflow: hidden;
+}
+
+.kubik-shine::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(
+    115deg,
+    transparent 40%,
+    color-mix(in srgb, var(--color-surface-card) 75%, transparent) 50%,
+    transparent 60%
+  );
+  animation: gear-shine 2.8s ease-in-out infinite;
+}
+
+.kubik-drop-in {
+  animation: gear-drop 460ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+.kubik-sprite {
+  position: absolute;
+  image-rendering: pixelated;
+}
+
+.kubik-burst {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.kubik-spark {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px;
+  animation: gear-spark 700ms cubic-bezier(0.2, 0.8, 0.4, 1) both;
+}
+
+.kubik-puff {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  margin: -23px;
+  border-radius: 9999px;
+  background: var(--color-cream);
+  animation: gear-puff 600ms ease-out both;
+}
+
+.kubik-card-in {
+  animation: gear-card-in 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both;
+}
+
+@keyframes gear-hop {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1 1;
+  }
+  20% {
+    translate: 0 0;
+    scale: 1.06 0.92;
+  }
+  50% {
+    translate: 0 -26px;
+    scale: 0.96 1.05;
+  }
+  80% {
+    translate: 0 0;
+    scale: 1.04 0.96;
+  }
+}
+
+@keyframes gear-drop {
+  from {
+    opacity: 0;
+    translate: 0 -46px;
+    scale: 1.35;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes gear-spark {
+  from {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+  to {
+    opacity: 0;
+    translate: var(--dx) var(--dy);
+    scale: 0.3;
+    rotate: 90deg;
+  }
+}
+
+@keyframes gear-puff {
+  from {
+    opacity: 0.95;
+    translate: var(--dx) var(--dy);
+    scale: 0.2;
+  }
+  to {
+    opacity: 0;
+    translate: calc(var(--dx) * 2.2) calc(var(--dy) * 2.2);
+    scale: 1.4;
+  }
+}
+
+@keyframes gear-shine {
+  0%,
+  55% {
+    translate: -120% 0;
+  }
+  100% {
+    translate: 120% 0;
+  }
+}
+
+@keyframes gear-card-in {
+  from {
+    opacity: 0;
+    translate: 0 30px;
+    rotate: -8deg;
+    scale: 0.7;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    rotate: 0deg;
+    scale: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kubik-hopping,
+  .kubik-drop-in,
+  .kubik-card-in,
+  .kubik-shine::after {
+    animation: none;
+  }
+
+  .kubik-scene {
+    transition: none;
+  }
+
+  .kubik-spark,
+  .kubik-puff {
+    display: none;
+  }
+}

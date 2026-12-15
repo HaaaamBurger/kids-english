@@ -69,6 +69,8 @@ type CalendarProps = { state: TeacherState; now: number };
 export const WeekCalendar = ({ state, now }: CalendarProps) => {
   const [offset, setOffset] = useState(0);
   const [draft, setDraft] = useState<NoteDraft | null>(null);
+  // Remounts the big grid each time it opens, so it scrolls to the first event while visible.
+  const [bigOpenCount, setBigOpenCount] = useState(0);
   const bigRef = useRef<HTMLDialogElement>(null);
   const noteRef = useRef<HTMLDialogElement>(null);
   const notes = useTeacherNotes();
@@ -99,8 +101,9 @@ export const WeekCalendar = ({ state, now }: CalendarProps) => {
       }
     />
   );
-  const grid = (height: string) => (
+  const grid = (height: string, key?: number) => (
     <TimeGrid
+      key={key}
       days={days}
       notes={notes}
       colors={colors}
@@ -121,7 +124,10 @@ export const WeekCalendar = ({ state, now }: CalendarProps) => {
       action={
         <button
           type="button"
-          onClick={() => bigRef.current?.showModal()}
+          onClick={() => {
+            bigRef.current?.showModal();
+            setBigOpenCount((count) => count + 1);
+          }}
           aria-label="Розгорнути календар"
           title="Розгорнути"
           className="flex size-9 items-center justify-center rounded-full bg-surface-muted text-ink transition-colors hover:bg-brand-100 focus-visible:outline-none focus-visible:shadow-focus"
@@ -139,9 +145,10 @@ export const WeekCalendar = ({ state, now }: CalendarProps) => {
         onClick={(event) => {
           if (event.target === event.currentTarget) bigRef.current?.close();
         }}
-        className="m-auto w-[min(72rem,calc(100vw-3rem))] max-w-none rounded-card bg-surface-card p-0 text-ink backdrop:bg-ink/40"
+        className="m-auto max-h-none w-[min(72rem,calc(100vw-3rem))] max-w-none overflow-hidden rounded-card bg-surface-card p-0 text-ink backdrop:bg-ink/40"
       >
-        <div className="flex flex-col gap-4 p-6">
+        {/* Fits the window: header and toolbar stay put, only the hours scroll. */}
+        <div className="flex h-[min(52rem,calc(100dvh-3rem))] flex-col gap-4 p-6">
           <div className="flex items-center gap-3">
             <span className="flex size-10 items-center justify-center rounded-full bg-sky-100 text-sky-700">
               <CalendarDays
@@ -161,7 +168,7 @@ export const WeekCalendar = ({ state, now }: CalendarProps) => {
             </button>
           </div>
           {toolbar}
-          {grid("h-[min(70vh,44rem)]")}
+          {grid("min-h-0 flex-1", bigOpenCount)}
         </div>
       </dialog>
 
@@ -185,7 +192,7 @@ const Toolbar = ({ days, offset, onOffset, onAddNote }: ToolbarProps) => {
     : "";
   return (
     <div className="mb-3 flex flex-wrap items-center gap-2">
-      <span className="font-display text-lg font-bold text-ink first-letter:uppercase">
+      <span className="text-sm font-extrabold text-ink first-letter:uppercase">
         {month}
       </span>
       <button
@@ -230,7 +237,7 @@ const Toolbar = ({ days, offset, onOffset, onAddNote }: ToolbarProps) => {
       <button
         type="button"
         onClick={onAddNote}
-        className="flex items-center gap-1.5 rounded-full bg-lime-300 px-3.5 py-1.5 text-sm font-bold text-ink transition-colors hover:bg-lime-400 focus-visible:outline-none focus-visible:shadow-focus"
+        className="flex h-10 items-center gap-1.5 rounded-full bg-lime-300 px-3.5 text-sm font-bold text-ink transition-colors hover:bg-lime-400 focus-visible:outline-none focus-visible:shadow-focus"
       >
         <Plus aria-hidden="true" className="size-4" strokeWidth={2.5} />
         Нотатка
@@ -275,7 +282,7 @@ const TimeGrid = ({
     ...timed.map((minutes) => Math.floor(minutes / 60)),
   );
   const toHour = Math.max(
-    20,
+    22,
     ...timed.map((minutes) => Math.ceil((minutes + EVENT_MINUTES) / 60)),
   );
   const hours = Array.from(
@@ -309,7 +316,7 @@ const TimeGrid = ({
   const columns = "grid grid-cols-[3.25rem_repeat(7,minmax(0,1fr))]";
 
   return (
-    <div className="overflow-hidden rounded-2xl border-2 border-line">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border-2 border-line">
       <div className={cn(columns, "border-b-2 border-line bg-surface-card")}>
         <span />
         {days.map((day) => (

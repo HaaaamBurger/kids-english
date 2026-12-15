@@ -70,7 +70,10 @@ export const MishelkaChat = ({ open, onClose, slots }: MishelkaChatProps) => {
   }, [open]);
 
   useEffect(() => {
-    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" });
+    logRef.current?.scrollTo({
+      top: logRef.current.scrollHeight,
+      behavior: "smooth",
+    });
   }, [lines, pending]);
 
   const send = async (text: string) => {
@@ -112,8 +115,12 @@ export const MishelkaChat = ({ open, onClose, slots }: MishelkaChatProps) => {
             className="size-11 rounded-full bg-brand-100 object-cover object-top"
           />
           <div className="min-w-0 flex-1">
-            <h2 className="font-display text-lg font-bold text-ink">Мішелька</h2>
-            <p className="text-sm font-semibold text-ink-muted">Ваша помічниця з уроками</p>
+            <h2 className="font-display text-lg font-bold text-ink">
+              Мішелька
+            </h2>
+            <p className="text-sm font-semibold text-ink-muted">
+              Ваша помічниця з уроками
+            </p>
           </div>
           <button
             type="button"
@@ -169,7 +176,10 @@ export const MishelkaChat = ({ open, onClose, slots }: MishelkaChatProps) => {
           className="border-t-2 border-line bg-surface-card p-3"
         >
           {error && (
-            <p role="alert" className="mb-2 px-2 text-sm font-bold text-ink-danger">
+            <p
+              role="alert"
+              className="mb-2 px-2 text-sm font-bold text-ink-danger"
+            >
               {error}
             </p>
           )}
@@ -193,7 +203,11 @@ export const MishelkaChat = ({ open, onClose, slots }: MishelkaChatProps) => {
               aria-label="Надіслати"
               className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white hover:bg-brand-700 focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.96] disabled:bg-brand-300"
             >
-              <ArrowUp aria-hidden="true" className="size-5" strokeWidth={2.5} />
+              <ArrowUp
+                aria-hidden="true"
+                className="size-5"
+                strokeWidth={2.5}
+              />
             </button>
           </div>
         </form>

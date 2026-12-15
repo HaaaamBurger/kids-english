@@ -1,7 +1,7 @@
 "use client";
 
-import { Check, SkipForward, Volume2, X } from "lucide-react";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Check, SkipForward, Undo2, Volume2, X } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { KubikPixel, type KubikMood } from "@/components/kubik-pixel";
 import { cn } from "@/lib/cn";
 import { speakEnglish } from "@/lib/speak";
@@ -293,10 +293,15 @@ export const ChoiceGame = ({
   );
   const [index, setIndex] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
-  const [firstTryRight, setFirstTryRight] = useState(0);
+  // Only the first try at each question counts: going back to answer again changes no stars.
+  const [firstTries, setFirstTries] = useState<Record<number, boolean>>({});
   const [streak, setStreak] = useState(0);
   const [mistakes, setMistakes] = useState<string[]>([]);
+  const nextTimer = useRef<number | undefined>(undefined);
   const question = questions[index];
+  const firstTryRight = Object.values(firstTries).filter(Boolean).length;
+
+  useEffect(() => () => window.clearTimeout(nextTimer.current), []);
 
   useEffect(() => {
     if (mode !== "listen" || !question) return;
@@ -315,15 +320,16 @@ export const ChoiceGame = ({
     if (picked) return;
     setPicked(term);
     const right = term === question.target.term;
-    const nextRight = firstTryRight + (right ? 1 : 0);
+    const nextFirstTries = index in firstTries ? firstTries : { ...firstTries, [index]: right };
+    const nextRight = Object.values(nextFirstTries).filter(Boolean).length;
     const nextMistakes =
       right || mistakes.includes(question.target.term)
         ? mistakes
         : [...mistakes, question.target.term];
-    setFirstTryRight(nextRight);
+    setFirstTries(nextFirstTries);
     setStreak(right ? streak + 1 : 0);
     setMistakes(nextMistakes);
-    window.setTimeout(
+    nextTimer.current = window.setTimeout(
       () => {
         if (index + 1 >= questions.length) {
           onFinish({
@@ -338,6 +344,13 @@ export const ChoiceGame = ({
       },
       right ? NEXT_AFTER_RIGHT_MS : NEXT_AFTER_WRONG_MS,
     );
+  };
+
+  /** Tapped by mistake: back to the question before (or this one again) to answer it once more. */
+  const goBack = () => {
+    window.clearTimeout(nextTimer.current);
+    setPicked(null);
+    if (!picked) setIndex(Math.max(index - 1, 0));
   };
 
   const tileState = (term: string): TileState => {
@@ -406,14 +419,29 @@ export const ChoiceGame = ({
                 ? `Пропущено. Це слово: ${question.target.term}`
                 : `Майже! Правильно: ${question.target.term}`}
         </p>
-        <SkipButton
-          onClick={() => choose(SKIPPED)}
-          disabled={Boolean(picked)}
-        />
+        <div className="flex shrink-0 gap-2">
+          {(index > 0 || picked) && <BackButton onClick={goBack} again={Boolean(picked)} />}
+          <SkipButton
+            onClick={() => choose(SKIPPED)}
+            disabled={Boolean(picked)}
+          />
+        </div>
       </div>
     </div>
   );
 };
+
+/** «Назад»: before answering it goes to the question before; right after answering it opens this one again. */
+export const BackButton = ({ onClick, again }: { onClick: () => void; again: boolean }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className="inline-flex items-center gap-2 rounded-full border-2 border-line-strong bg-surface-card px-4 py-2 text-base font-bold text-ink hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus"
+  >
+    <Undo2 aria-hidden="true" className="size-5" strokeWidth={2.5} />
+    {again ? "Ще раз" : "Назад"}
+  </button>
+);
 
 type MemoryCard = {
   id: string;

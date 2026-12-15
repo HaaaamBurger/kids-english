@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { kubikBlocks } from "@/lib/kubik-blocks";
 import { BlockWorldScene } from "./block-world-scene";
 
 /*
@@ -111,41 +112,10 @@ export const box = (size: [number, number, number], color: string, position: [nu
   return mesh;
 };
 
-const JACKET_RED = "#e23d3d";
-const FUR_WHITE = "#fbfbff";
-
-/** Winter outfit: a red puffy jacket with white fur trim and a red Santa hat with a pompom. */
-const dressForWinter = (kubik: THREE.Group) => {
-  kubik.add(box([1.05, 0.9, 0.6], JACKET_RED, [0, 1.12, 0]));
-  kubik.add(box([1.1, 0.16, 0.66], FUR_WHITE, [0, 0.72, 0]));
-  kubik.add(box([0.14, 0.7, 0.05], FUR_WHITE, [0, 1.15, 0.31]));
-  kubik.add(box([0.3, 0.8, 0.36], JACKET_RED, [-0.66, 1.1, 0]));
-  kubik.add(box([0.3, 0.8, 0.36], JACKET_RED, [0.66, 1.1, 0]));
-  kubik.add(box([0.34, 0.14, 0.4], FUR_WHITE, [-0.66, 0.7, 0]));
-  kubik.add(box([0.34, 0.14, 0.4], FUR_WHITE, [0.66, 0.7, 0]));
-  kubik.add(box([1.2, 0.26, 1.2], FUR_WHITE, [0, 2.66, 0]));
-  kubik.add(box([0.95, 0.4, 0.95], JACKET_RED, [0, 2.98, 0]));
-  kubik.add(box([0.62, 0.36, 0.62], JACKET_RED, [0.1, 3.34, -0.05]));
-  kubik.add(box([0.36, 0.3, 0.36], JACKET_RED, [0.36, 3.56, -0.1]));
-  kubik.add(box([0.34, 0.34, 0.34], FUR_WHITE, [0.6, 3.6, -0.1]));
-};
-
 /** Kubik: lime cube head, violet shirt, dark legs. Faces the camera. `winter` adds a jacket and a Santa hat. */
 export const createKubik = ({ winter = false }: { winter?: boolean } = {}) => {
   const kubik = new THREE.Group();
-  kubik.add(box([0.35, 0.7, 0.35], "#241b33", [-0.22, 0.35, 0]));
-  kubik.add(box([0.35, 0.7, 0.35], "#241b33", [0.22, 0.35, 0]));
-  if (winter) {
-    dressForWinter(kubik);
-  } else {
-    kubik.add(box([0.95, 0.85, 0.5], "#7c3aed", [0, 1.1, 0]));
-    kubik.add(box([0.25, 0.75, 0.3], "#7c3aed", [-0.62, 1.1, 0]));
-    kubik.add(box([0.25, 0.75, 0.3], "#7c3aed", [0.62, 1.1, 0]));
-  }
-  kubik.add(box([1.05, 1.05, 1.05], "#c6ec7a", [0, 2.05, 0]));
-  kubik.add(box([0.2, 0.24, 0.05], "#241b33", [-0.22, 2.12, 0.53]));
-  kubik.add(box([0.2, 0.24, 0.05], "#241b33", [0.22, 2.12, 0.53]));
-  kubik.add(box([0.42, 0.1, 0.05], "#241b33", [0, 1.82, 0.53]));
+  for (const block of kubikBlocks({ winter })) kubik.add(box(block.size, block.color, block.at));
   return kubik;
 };
 

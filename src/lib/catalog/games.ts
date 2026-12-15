@@ -5,6 +5,7 @@ export type GameId =
   | "flashcards"
   | "quiz"
   | "memory-pairs"
+  | "drag-match"
   | "board-race"
   | "lava-floor"
   | "build-word"
@@ -20,7 +21,9 @@ export type GameId =
   | "listen-and-build"
   | "video-quiz"
   | "stand-sit"
-  | "crocodile";
+  | "crocodile"
+  | "alias"
+  | "word-bomb";
 
 export type Game = {
   id: GameId;
@@ -76,6 +79,15 @@ export const GAMES: Game[] = [
     comingLater: false,
   },
   {
+    id: "drag-match",
+    category: "words",
+    title: "Перетягни до перекладу",
+    description: "Слова-кубики зверху, переклади знизу: перетягни кожне слово до свого перекладу.",
+    hasLiveMode: false,
+    liveOnly: false,
+    comingLater: false,
+  },
+  {
     id: "board-race",
     category: "words",
     title: "Драбинки й гірки",
@@ -102,7 +114,7 @@ export const GAMES: Game[] = [
     description: "Скласти слово з літер-кубиків.",
     hasLiveMode: false,
     liveOnly: false,
-    comingLater: true,
+    comingLater: false,
   },
   {
     id: "missing-word",
@@ -156,12 +168,12 @@ export const GAMES: Game[] = [
   },
   {
     id: "true-false",
-    category: "sentences",
+    category: "words",
     title: "Правда чи ні",
-    description: "Твердження про картинку чи текст.",
+    description: "«star — зірка?» Дитина каже: правда чи ні.",
     hasLiveMode: false,
     liveOnly: false,
-    comingLater: true,
+    comingLater: false,
   },
   {
     id: "read-and-answer",
@@ -197,7 +209,7 @@ export const GAMES: Game[] = [
     description: "Почув слово, склади його з літер-кубиків.",
     hasLiveMode: false,
     liveOnly: false,
-    comingLater: true,
+    comingLater: false,
   },
   {
     id: "video-quiz",
@@ -224,6 +236,24 @@ export const GAMES: Game[] = [
     title: "Крокодил",
     description: "Одна дитина бачить слово з фото й показує його без слів, решта вгадує англійською.",
     hasLiveMode: true,
+    liveOnly: true,
+    comingLater: false,
+  },
+  {
+    id: "alias",
+    category: "movement",
+    title: "Еліас",
+    description: "Дитина пояснює слово англійською, не називаючи його, клас вгадує. Хвилина на гравця.",
+    hasLiveMode: false,
+    liveOnly: true,
+    comingLater: false,
+  },
+  {
+    id: "word-bomb",
+    category: "movement",
+    title: "Бомба зі словами",
+    description: "Бомба йде по колу: назви слово з теми й передай. У кого вибухне — міні-завдання.",
+    hasLiveMode: false,
     liveOnly: true,
     comingLater: false,
   },

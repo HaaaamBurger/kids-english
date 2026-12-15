@@ -163,7 +163,8 @@ const currentVoice = () => {
 };
 
 /** Reads an English word aloud, gently and a little slower. Does nothing where speech isn't available. */
-export const speakEnglish = (text: string) => {
+/** `onEnd` runs when this text has been read out (not when another text interrupts it). */
+export const speakEnglish = (text: string, onEnd?: () => void) => {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
@@ -172,5 +173,6 @@ export const speakEnglish = (text: string) => {
   utterance.lang = voice?.lang ?? "en-GB";
   utterance.rate = 0.88;
   utterance.pitch = 1.05;
+  if (onEnd) utterance.onend = onEnd;
   window.speechSynthesis.speak(utterance);
 };

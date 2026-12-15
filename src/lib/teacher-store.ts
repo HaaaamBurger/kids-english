@@ -5,6 +5,7 @@ import type { GameId } from "./catalog/games";
 import type { Level } from "./catalog/levels";
 import type { LessonGrammarPractice } from "./grammar-bank";
 import type { Weekday } from "./schedule";
+import type { LessonSong } from "./song";
 import type { WorldId } from "./catalog/worlds";
 import { wordImageKey, type WordImage } from "./word-image";
 import { LESSON_LEGENDARY_CHANCE, pickLegendary } from "./legendaries";
@@ -239,8 +240,37 @@ export type Lesson = {
   cover?: string;
   /** Worksheets children fill in, copied from the library with their pictures. */
   worksheets?: LessonWorksheet[];
+  /** How the class slides look, changed right on the slides: the cover title and the card's print. */
+  slides?: {
+    /** The look of the whole deck; lessons without one are Christmas, like the first decks. */
+    theme?: PresentationTheme;
+    title?: string;
+    pattern?: SlidePattern;
+    card?: SlideCardTone;
+  };
   createdAt: string;
 };
+
+export type PresentationTheme = "christmas" | "winter" | "summer";
+
+/** Themes of the class slides. Only Christmas is drawn so far; the others come later. */
+export const PRESENTATION_THEMES: { id: PresentationTheme; title: string; emoji: string; ready: boolean }[] = [
+  { id: "christmas", title: "Різдвяна", emoji: "🎄", ready: true },
+  { id: "winter", title: "Зимова", emoji: "❄️", ready: false },
+  { id: "summer", title: "Літня", emoji: "☀️", ready: false },
+];
+
+export type SlideCardTone = "blush" | "cream" | "mint" | "gold";
+
+export type SlidePattern =
+  | "sparkles"
+  | "snowflakes"
+  | "trees"
+  | "stripes"
+  | "candy"
+  | "plaid"
+  | "dots"
+  | "plain";
 
 /**
   A class lesson runs warm-up → explanation → games → speaking → exit task.
@@ -261,10 +291,30 @@ export type LessonScenario = {
     /** Book pages to open from the teacher's own PDF, e.g. "24, 26-27". The file never leaves her computer. */
     bookPages?: string;
   };
-  speaking?: { questions: string[] };
+  /** «Пісня»: the class listens and takes the lyrics apart, word by word. */
+  song?: LessonSong;
+  /** More songs for the same «Пісня» slide, picked by tabs: e.g. a video to listen to and its key words. */
+  moreSongs?: LessonSong[];
+  /** Questions to the class, and a short role-play: a situation and the lines two children act out. */
+  speaking?: { questions: string[]; dialogue?: SpeakingDialogue };
   /** A last short task before goodbye, e.g. "Name three things in your kitchen". */
   exitTask?: string;
+  /** «Ваше ДЗ»: the teacher's short notes on each child's written homework, shown at the end of the lesson. */
+  homeworkReview?: HomeworkReview[];
 };
+
+/** One child's written homework: what went well and each mistake with its fix. */
+export type HomeworkReview = {
+  student: string;
+  praise?: string;
+  mistakes: HomeworkMistake[];
+};
+
+/** «got presents» → «get presents»: the note says why, in a few words. */
+export type HomeworkMistake = { wrong: string; right: string; note?: string };
+
+export type DialogueLine = { speaker: string; text: string };
+export type SpeakingDialogue = { situation: string; lines: DialogueLine[] };
 
 export type TeacherState = {
   groups: Group[];
@@ -284,6 +334,8 @@ export type TeacherState = {
   feedback: LessonFeedback[];
   /** Photos on the word cards, by English word (see word-image.ts). Older data has none. */
   wordImages: Record<string, WordImage>;
+  /** Cover pictures of the teacher's own topics («Мої теми»): photo key by topic title (lower case). Older data has none. */
+  topicCovers?: Record<string, string>;
   /** Each group's dictionary, by group id. Saved once the teacher changes it; older data has none. */
   dictionaries: Record<string, GroupDictionary>;
   /** The teacher's worksheet library. Older data has none. */
@@ -292,6 +344,8 @@ export type TeacherState = {
   videos: TeacherVideo[];
   /** When the teacher last opened her notifications (ISO). Older data has none. */
   notificationsSeenAt?: string;
+  /** Notices the teacher deleted from her bell (ids from teacherNotices). Older data has none. */
+  dismissedNoticeIds?: string[];
 };
 
 export type LegendaryReason = "fast-homework" | "great-lesson";
@@ -447,6 +501,18 @@ export const leaveRemoteMode = () => {
 
 export const isRemoteMode = () => remoteState !== null;
 
+/** Children's new answers fetched from the database; shown at once, nothing is saved back. */
+export const applyChildResults = (
+  results: Pick<
+    TeacherState,
+    "completions" | "practices" | "legendaries" | "photoSubmissions"
+  >,
+) => {
+  if (!remoteState) return;
+  remoteState = { ...remoteState, ...results };
+  listeners.forEach((listener) => listener());
+};
+
 /** Puts a new personal link into the screen state after it was saved in the database. */
 export const setStudentLinkToken = (studentId: string, linkToken: string) => {
   if (!remoteState) return;
@@ -486,9 +552,11 @@ const normalize = (parsed: Partial<TeacherState>): TeacherState => ({
   legendaries: parsed.legendaries ?? [],
   feedback: parsed.feedback ?? [],
   wordImages: parsed.wordImages ?? {},
+  topicCovers: parsed.topicCovers ?? {},
   worksheets: parsed.worksheets ?? [],
   videos: parsed.videos ?? [],
   notificationsSeenAt: parsed.notificationsSeenAt,
+  dismissedNoticeIds: parsed.dismissedNoticeIds ?? [],
   dictionaries: Object.fromEntries(
     Object.entries(parsed.dictionaries ?? {}).map(([groupId, dictionary]) => [
       groupId,
@@ -645,6 +713,20 @@ export const setWordImage = (term: string, image: WordImage | null) => {
     ...state,
     wordImages: image ? { ...rest, [key]: image } : rest,
   });
+};
+
+/** «  Winter » and «winter» are the same own topic. */
+export const topicCoverKey = (title: string) => title.trim().replace(/\s+/g, " ").toLowerCase();
+
+/** Puts a cover picture on the teacher's own topic, or takes it off (null). */
+export const setTopicCover = (title: string, photoId: string | null) => {
+  const key = topicCoverKey(title);
+  if (!key) return;
+  const state = getSnapshot();
+  const rest = Object.fromEntries(
+    Object.entries(state.topicCovers ?? {}).filter(([topic]) => topic !== key),
+  );
+  writeState({ ...state, topicCovers: photoId ? { ...rest, [key]: photoId } : rest });
 };
 
 /** The dictionary's folders as the children get them: titles and words only. */
@@ -1047,6 +1129,24 @@ export const markTeacherNoticesSeen = () => {
   writeState({ ...state, notificationsSeenAt: new Date().toISOString() });
 };
 
+/** The teacher deleted one notice from her bell. */
+export const dismissNotice = (id: string) => {
+  const state = getSnapshot();
+  const dismissed = state.dismissedNoticeIds ?? [];
+  if (dismissed.includes(id)) return;
+  writeState({ ...state, dismissedNoticeIds: [...dismissed, id] });
+};
+
+/** «Очистити все»: hides every notice there is now; ids of events gone since are dropped. */
+export const dismissNotices = (ids: string[]) => {
+  const state = getSnapshot();
+  writeState({
+    ...state,
+    notificationsSeenAt: new Date().toISOString(),
+    dismissedNoticeIds: [...new Set(ids)],
+  });
+};
+
 /** The teacher's reply to a photo homework; the child sees it in their world. */
 export const reviewPhotos = (id: string, teacherNote: string) => {
   const state = getSnapshot();
@@ -1119,8 +1219,15 @@ export const importState = (incoming: TeacherState) => {
     videos: mergeById(current.videos, incoming.videos),
     notificationsSeenAt:
       current.notificationsSeenAt ?? incoming.notificationsSeenAt,
+    dismissedNoticeIds: [
+      ...new Set([
+        ...(current.dismissedNoticeIds ?? []),
+        ...(incoming.dismissedNoticeIds ?? []),
+      ]),
+    ],
     units: { ...incoming.units, ...current.units },
     wordImages: { ...incoming.wordImages, ...current.wordImages },
+    topicCovers: { ...incoming.topicCovers, ...current.topicCovers },
     dictionaries: { ...incoming.dictionaries, ...current.dictionaries },
     grammarTemplates: mergeById(
       current.grammarTemplates,

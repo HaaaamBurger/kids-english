@@ -311,6 +311,71 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
     ],
   },
   {
+    id: "polite-questions",
+    group: "Речення",
+    title: "Polite questions",
+    rule: "Просимо і пропонуємо ввічливо. Can I have…? і Could you…? — попросити, Would you like…? — запропонувати. Не забуваємо please і thank you!",
+    uses: [
+      {
+        label: "Попросити щось для себе",
+        example: "Can I have a candy cane, please?",
+      },
+      {
+        label: "Попросити когось допомогти",
+        example: "Could you help me, please?",
+      },
+      {
+        label: "Запропонувати щось",
+        example: "Would you like a present?",
+      },
+      {
+        label: "Ввічливо відповісти",
+        example: "Yes, please! / No, thank you.",
+      },
+    ],
+    signalWords: ["please", "thank you", "Can I…?", "Could you…?", "Would you like…?", "May I…?"],
+    table: {
+      columns: ["", "Питання", "Так", "Ні"],
+      rows: [
+        ["попросити", "Can I have a star, please?", "Yes, sure!", "Sorry, no."],
+        ["попросити про допомогу", "Could you help me, please?", "Of course!", "Sorry, I can't."],
+        ["запропонувати", "Would you like a cookie?", "Yes, please!", "No, thank you."],
+      ],
+    },
+    examples: [
+      "Can I have a present, please?",
+      "Would you like a candy cane?",
+      "Could you help me, please?",
+    ],
+  },
+  {
+    id: "christmas-at-on",
+    group: "Речення",
+    title: "At Christmas / On Christmas Day",
+    rule: "Усе свято, різдвяні дні разом — at Christmas. Один конкретний день чи вечір — on: on Christmas Day, on Christmas Eve, on New Year's Eve. А місяць — in December.",
+    uses: [
+      { label: "Свято загалом, усі різдвяні дні", example: "We eat cookies at Christmas." },
+      { label: "Сам день Різдва", example: "We open presents on Christmas Day." },
+      { label: "Святвечір чи переддень Нового року", example: "On Christmas Eve my family sings carols." },
+      { label: "Ранок чи вечір саме цього дня — теж on", example: "On Christmas morning I find my stocking." },
+    ],
+    signalWords: ["at Christmas", "at New Year", "on Christmas Day", "on Christmas Eve", "on New Year's Eve", "in December"],
+    table: {
+      columns: ["", "Коли", "Приклад"],
+      rows: [
+        ["at", "свято загалом", "I get presents at Christmas."],
+        ["on", "конкретний день", "We decorate the tree on Christmas Eve."],
+        ["on", "ранок чи вечір того дня", "On Christmas morning we open presents."],
+        ["in", "місяць", "We have snow in December."],
+      ],
+    },
+    examples: [
+      "What do you eat at Christmas?",
+      "On Christmas Eve my family has dinner together.",
+      "We watch fireworks on New Year's Eve.",
+    ],
+  },
+  {
     id: "can",
     group: "Речення",
     title: "Can / Can't",

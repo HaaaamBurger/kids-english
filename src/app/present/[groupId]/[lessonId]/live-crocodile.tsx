@@ -1,5 +1,6 @@
 "use client";
 
+import { SkipGameButton } from "./live-quiz";
 import { ArrowRight, Eye, EyeOff, Timer, UserRound } from "lucide-react";
 import { useEffect, useState } from "react";
 import { GAME_BUTTON_LIME, GAME_BUTTON_PRIMARY, GAME_BUTTON_WHITE } from "@/app/play/_ui";
@@ -53,7 +54,8 @@ export const LiveCrocodile = ({ lesson, classPlayers, room, topicId, onFinish }:
   const [revealed, setRevealed] = useState(false);
   const [guessed, setGuessed] = useState<boolean | null>(null);
   const [guessedCount, setGuessedCount] = useState(0);
-  const [wordHidden, setWordHidden] = useState(false);
+  // The word is for the child who shows it, on their own device: hidden on the class screen until revealed.
+  const [wordHidden, setWordHidden] = useState(true);
   const [secondsLeft, setSecondsLeft] = useState(ACTING_SECONDS);
   const { show } = room;
 
@@ -81,6 +83,8 @@ export const LiveCrocodile = ({ lesson, classPlayers, room, topicId, onFinish }:
     show(JSON.parse(messageKey) as LiveMessage);
   }, [show, messageKey]);
 
+  useEffect(() => () => show({ type: "waiting" }), [show]);
+
   // The timer starts again for every new word and every new child.
   useEffect(() => {
     if (revealed) return;
@@ -93,9 +97,12 @@ export const LiveCrocodile = ({ lesson, classPlayers, room, topicId, onFinish }:
 
   if (!word) {
     return (
-      <p className="text-center font-display text-2xl font-bold text-ink">
-        Для крокодила потрібні слова уроку 🙂
-      </p>
+      <div className="flex flex-col items-center gap-4">
+        <p className="text-center font-display text-2xl font-bold text-ink">
+          Для крокодила потрібні слова уроку 🙂
+        </p>
+        <SkipGameButton onClick={() => onFinish({ correct: 0, total: 0, mistakes: [] })} />
+      </div>
     );
   }
 
@@ -117,7 +124,7 @@ export const LiveCrocodile = ({ lesson, classPlayers, room, topicId, onFinish }:
   const next = () => {
     if (last) {
       show({ type: "waiting" });
-      onFinish({ correct: 0, total: 0, mistakes: [] });
+      onFinish({ correct: guessedCount, total: index + 1, mistakes: [] });
       return;
     }
     setIndex(index + 1);

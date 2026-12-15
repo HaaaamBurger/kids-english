@@ -47,6 +47,8 @@ type Settings = {
   hiddenBookIds: string[];
   /** Card photos: only keys and credits; the pictures stay in the teacher's browser for now. */
   wordImages: TeacherState["wordImages"];
+  /** Own topics' cover photo keys; the pictures stay in the teacher's browser, as with word cards. */
+  topicCovers?: TeacherState["topicCovers"];
   /** Each group's dictionary; only the teacher reads teacher_settings, so children never see it. */
   dictionaries: TeacherState["dictionaries"];
   /** Worksheet library: fields and photo keys; the page pictures stay in the teacher's browser. */
@@ -55,6 +57,8 @@ type Settings = {
   videos: TeacherState["videos"];
   /** When the teacher last opened her notifications. */
   notificationsSeenAt?: string;
+  /** Notices she deleted from her bell. */
+  dismissedNoticeIds?: string[];
 };
 
 const omit = <T extends object, K extends keyof T>(item: T, ...keys: K[]) => {
@@ -73,10 +77,12 @@ const SPECS: Spec<unknown>[] = [
         grammarTemplates: state.grammarTemplates,
         hiddenBookIds: state.hiddenBookIds,
         wordImages: state.wordImages,
+        topicCovers: state.topicCovers ?? {},
         dictionaries: state.dictionaries,
         worksheets: state.worksheets,
         videos: state.videos,
         notificationsSeenAt: state.notificationsSeenAt,
+        dismissedNoticeIds: state.dismissedNoticeIds ?? [],
       },
     ],
     key: () => "settings",
@@ -389,6 +395,7 @@ export const loadState = async (
     grammarTemplates: settingsData.grammarTemplates ?? [],
     hiddenBookIds: settingsData.hiddenBookIds ?? [],
     wordImages: settingsData.wordImages ?? {},
+    topicCovers: settingsData.topicCovers ?? {},
     dictionaries: settingsData.dictionaries ?? {},
     worksheets: settingsData.worksheets ?? [],
     videos: settingsData.videos ?? [],
@@ -396,6 +403,11 @@ export const loadState = async (
       typeof settingsData.notificationsSeenAt === "string"
         ? settingsData.notificationsSeenAt
         : undefined,
+    dismissedNoticeIds: Array.isArray(settingsData.dismissedNoticeIds)
+      ? settingsData.dismissedNoticeIds.filter(
+          (id): id is string => typeof id === "string",
+        )
+      : [],
     groups: groups.map(
       (row) => ({ ...obj(row.data), id: str(row.id) }) as Group,
     ),
@@ -527,6 +539,19 @@ export const retrySync = () => retryLast?.();
  * against what the database last confirmed, so after a failed save the next one (or
  * "Повторити") also writes what was missed.
  */
+/** What children's devices write; the teacher's screen fetches these again to see new answers. */
+export type ChildResults = Pick<
+  TeacherState,
+  "completions" | "practices" | "legendaries" | "photoSubmissions"
+>;
+
+export const childResultsOf = (state: TeacherState): ChildResults => ({
+  completions: state.completions,
+  practices: state.practices,
+  legendaries: state.legendaries,
+  photoSubmissions: state.photoSubmissions,
+});
+
 export const createPusher = (
   supabase: SupabaseClient,
   context: Context,
@@ -535,8 +560,11 @@ export const createPusher = (
   let confirmed = initial;
   let chain = Promise.resolve();
   let pending = 0;
+  /** Counts pushes started, so a fetch that overlapped a save can be thrown away. */
+  let started = 0;
   const push = (_prev: TeacherState, next: TeacherState) => {
     pending += 1;
+    started += 1;
     setStatus({ kind: "saving" });
     retryLast = () => push(next, next);
     chain = chain
@@ -554,5 +582,13 @@ export const createPusher = (
         });
       });
   };
-  return push;
+  return Object.assign(push, {
+    /** Nothing being saved now: safe to take in fresh rows from the database. */
+    idle: () => pending === 0,
+    pushesStarted: () => started,
+    /** Fresh rows from the database are already saved: diff the next change against them. */
+    adopt: (results: ChildResults) => {
+      confirmed = { ...confirmed, ...results };
+    },
+  });
 };

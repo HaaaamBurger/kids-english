@@ -129,7 +129,9 @@ export const LiveVideo = ({
     show(JSON.parse(messageKey) as LiveMessage);
   }, [show, messageKey]);
 
-  // Answers count only for the question on screen, once per child.
+  useEffect(() => () => show({ type: "waiting" }), [show]);
+
+  // Answers count only for the question on screen; a child may change theirs until the answer is shown.
   const askingKey =
     phase === "ask" && task && liveQuestion ? JSON.stringify({ id: task.id, q: liveQuestion }) : "";
   useEffect(() => {
@@ -138,10 +140,9 @@ export const LiveVideo = ({
     return onAnswer((incoming) => {
       if (incoming.game !== q.game || incoming.round !== q.round) return;
       const choice = incoming.choice.trim();
-      if (!choice || (!q.typed && !q.options.includes(choice))) return;
+      if (!choice || (!q.typed && !q.options.some((option) => option.trim() === choice))) return;
       setAnswers((all) => {
         const mine = all[id] ?? {};
-        if (mine[incoming.studentId]) return all;
         return { ...all, [id]: { ...mine, [incoming.studentId]: choice } };
       });
     });
