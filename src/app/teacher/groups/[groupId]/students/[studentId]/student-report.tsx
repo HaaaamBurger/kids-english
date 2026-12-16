@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import type { ReactNode } from "react";
+import { Stat } from "@/components/ui/stat";
 import { GroupAvatar } from "@/components/group-avatar";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -113,18 +113,18 @@ export const StudentReport = () => {
         <PersonalLinkCard student={student} />
 
         <ul className="grid grid-cols-4 gap-4">
-          <Stat icon="🕐" label="Востаннє грали">
+          <Stat as="li" icon="🕐" label="Востаннє грали">
             {last
               ? dayFormatter.format(new Date(last.finishedAt))
               : "Ще не грали"}
           </Stat>
-          <Stat icon="🔥" label={`Днів поспіль · рекорд ${best}`}>
+          <Stat as="li" icon="🔥" label={`Днів поспіль · рекорд ${best}`}>
             {streak} {plural(streak, "день", "дні", "днів")}
           </Stat>
-          <Stat icon="⏱️" label="В середньому за раз">
+          <Stat as="li" icon="⏱️" label="В середньому за раз">
             {average === null ? "Ще немає даних" : formatDuration(average)}
           </Stat>
-          <Stat icon="🎒" label="Домашніх здано">
+          <Stat as="li" icon="🎒" label="Домашніх здано">
             {homeworkDone} з {homework.length}
           </Stat>
         </ul>
@@ -223,26 +223,6 @@ export const StudentReport = () => {
     </>
   );
 };
-
-const Stat = ({
-  icon,
-  label,
-  children,
-}: {
-  icon: string;
-  label: string;
-  children: ReactNode;
-}) => (
-  <li className="flex flex-col gap-1 rounded-card border-2 border-line bg-surface-card p-5">
-    <span aria-hidden="true" className="text-2xl">
-      {icon}
-    </span>
-    <span className="font-display text-2xl font-bold text-ink tabular-nums">
-      {children}
-    </span>
-    <span className="text-sm text-ink-muted">{label}</span>
-  </li>
-);
 
 const ActivityStrip = ({ days }: { days: Set<string> }) => {
   const strip = lastDays(STRIP_DAYS);
