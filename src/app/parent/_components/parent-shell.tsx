@@ -1,19 +1,31 @@
 "use client";
 
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
+import {
+  ArrowUpRight,
+  CalendarDays,
+  NotebookPen,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { YapigoLogo } from "@/components/yapigo-logo";
 import { GroupAvatar } from "@/components/group-avatar";
 import { cn } from "@/lib/cn";
 import { parentHref, useChild } from "./parent-data";
 
-// No section tabs in the bar for now: the overview links to «Домашні» and «Уроки і відгуки»,
-// and every section (/homework, /lessons, /chat, /dictionary, /settings) still opens by its address.
+type NavItem = { section: string; label: string; icon: LucideIcon };
 
-/** The parents' cabinet, laid out like the teacher's: a light bar on top, the section below. */
+/** The logo leads to the overview; «Чат», «Словничок» and «Налаштування» still open by their address. */
+const NAV_ITEMS: NavItem[] = [
+  { section: "homework", label: "Домашні", icon: NotebookPen },
+  { section: "lessons", label: "Уроки і відгуки", icon: CalendarDays },
+];
+
+/** The parents' cabinet, laid out like the teacher's: a light bar of tabs on top, the section below. */
 export const ParentShell = ({ children }: { children: ReactNode }) => {
   const { ready, child } = useChild();
+  const pathname = usePathname();
 
   if (!ready) {
     return <p className="py-20 text-center text-ink-muted">Завантажую…</p>;
@@ -47,6 +59,37 @@ export const ParentShell = ({ children }: { children: ReactNode }) => {
                 parents
               </span>
             </Link>
+
+            <nav
+              aria-label="Кабінет батьків"
+              className="absolute inset-y-0 left-1/2 flex -translate-x-1/2 items-stretch gap-1"
+            >
+              {NAV_ITEMS.map(({ section, label, icon: Icon }) => {
+                const href = parentHref(student.id, section);
+                const active = pathname.startsWith(href);
+                return (
+                  <div key={section} className="relative flex items-center">
+                    <Link
+                      href={href}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "relative flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:shadow-focus",
+                        active
+                          ? "bg-brand-100 text-brand-800"
+                          : "text-ink-muted hover:bg-surface-muted hover:text-ink",
+                      )}
+                    >
+                      <Icon
+                        aria-hidden="true"
+                        className="size-4.5"
+                        strokeWidth={2.25}
+                      />
+                      {label}
+                    </Link>
+                  </div>
+                );
+              })}
+            </nav>
 
             <Link
               href={`/play/${group.id}`}

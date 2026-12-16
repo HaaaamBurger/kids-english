@@ -3,20 +3,11 @@
 import type { ReactNode } from "react";
 import { ChatThread } from "@/components/chat-thread";
 import { PageHeader } from "@/components/page-header";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/cn";
-import { daysUntil, formatDueDate, relativeDue } from "@/lib/due-date";
 import { KID_LEVELS, kidDictionary } from "@/lib/kid-dictionary";
-import { formatSchedule, todayIso } from "@/lib/schedule";
-import { scoreOf } from "@/lib/stickers";
 import { wordProgressFor } from "@/lib/word-progress";
-import { notesFor, useChild, type ChildData } from "./parent-data";
+import { useChild, type ChildData } from "./parent-data";
 import { FLAT_CARD, GLASS_PANEL } from "./parent-shell";
-
-const dayMonth = new Intl.DateTimeFormat("uk-UA", {
-  day: "numeric",
-  month: "long",
-});
 
 const Panel = ({
   className,
@@ -43,140 +34,6 @@ const withChild = (Section: (props: { child: ChildData }) => ReactNode) => {
     return child ? <Section child={child} /> : null;
   };
   return Page;
-};
-
-const HomeworkSection = ({ child }: { child: ChildData }) => {
-  const { state, student } = child;
-  return (
-    <>
-      <PageHeader
-        title="Домашні завдання"
-        description="Усі домашні групи: що зроблено, що ще чекає і що відповіла вчителька."
-      />
-      {child.homework.length === 0 ? (
-        <Empty>Домашніх ще не задавали.</Empty>
-      ) : (
-        <ul className={LIST}>
-          {child.homework.map((lesson) => {
-            const done = child.passedIds.has(lesson.id);
-            const tries = state.completions.filter(
-              (item) =>
-                item.studentId === student.id && item.lessonId === lesson.id,
-            );
-            const best = tries
-              .map((item) => scoreOf(item.results))
-              .toSorted((a, b) => b.correct - a.correct)[0];
-            const photos = state.photoSubmissions.find(
-              (item) =>
-                item.studentId === student.id && item.lessonId === lesson.id,
-            );
-            const left = lesson.dueDate ? daysUntil(lesson.dueDate) : null;
-            return (
-              // Rows of «Потребує уваги» on «Огляд» link here by this anchor.
-              <li
-                key={lesson.id}
-                id={`hw-${lesson.id}`}
-                className="scroll-mt-24"
-              >
-                <Panel className="flex items-start gap-4">
-                  <div className="min-w-0 flex-1">
-                    <p className="font-bold text-ink">{lesson.topic}</p>
-                    <p className="text-sm text-ink-muted">
-                      {lesson.dueDate
-                        ? `до ${formatDueDate(lesson.dueDate)}`
-                        : "без терміну"}
-                      {best &&
-                        best.total > 0 &&
-                        ` · найкраща спроба ${best.correct} з ${best.total}`}
-                    </p>
-                    {photos?.teacherNote && (
-                      <p className="mt-2 rounded-block bg-brand-50 p-3 text-sm text-ink">
-                        Вчителька про зошит: «{photos.teacherNote}»
-                      </p>
-                    )}
-                  </div>
-                  <Badge
-                    tone={
-                      done
-                        ? "lime"
-                        : left !== null && left < 0
-                          ? "pink"
-                          : "peach"
-                    }
-                  >
-                    {done
-                      ? "Зроблено ✓"
-                      : left === null
-                        ? "Чекає"
-                        : relativeDue(left)}
-                  </Badge>
-                </Panel>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
-  );
-};
-
-const LessonsSection = ({ child }: { child: ChildData }) => {
-  const today = todayIso();
-  const notes = new Map(notesFor(child).map((note) => [note.lessonId, note]));
-  const lessons = child.state.lessons
-    .filter(
-      (lesson) => lesson.groupId === child.group.id && lesson.kind === "lesson",
-    )
-    .toSorted((a, b) => (b.date ?? "").localeCompare(a.date ?? ""));
-  const schedule = formatSchedule(child.group);
-
-  return (
-    <>
-      <PageHeader
-        title="Уроки"
-        description={
-          schedule
-            ? `Розклад групи: ${schedule}`
-            : "Вчителька ще не додала розклад."
-        }
-      />
-      {lessons.length === 0 ? (
-        <Empty>Уроків ще не було.</Empty>
-      ) : (
-        <ul className={LIST}>
-          {lessons.map((lesson) => {
-            const note = notes.get(lesson.id);
-            const upcoming = Boolean(lesson.date && lesson.date > today);
-            return (
-              <li key={lesson.id}>
-                <Panel>
-                  <div className="flex items-baseline justify-between gap-3">
-                    <p className="font-bold text-ink">{lesson.topic}</p>
-                    <p className="shrink-0 text-sm text-ink-muted">
-                      {lesson.date
-                        ? dayMonth.format(new Date(`${lesson.date}T00:00:00`))
-                        : ""}
-                      {upcoming && " · заплановано"}
-                    </p>
-                  </div>
-                  {lesson.grammarTopic && (
-                    <p className="text-sm text-ink-muted">
-                      Граматика: {lesson.grammarTopic}
-                    </p>
-                  )}
-                  {note?.text && (
-                    <p className="mt-3 rounded-block bg-brand-50 p-4 text-ink">
-                      «{note.text}»
-                    </p>
-                  )}
-                </Panel>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </>
-  );
 };
 
 const DictionarySection = ({ child }: { child: ChildData }) => {
@@ -290,8 +147,6 @@ const SettingsSection = ({ child }: { child: ChildData }) => (
   </>
 );
 
-export const HomeworkPage = withChild(HomeworkSection);
-export const LessonsPage = withChild(LessonsSection);
 export const DictionaryPage = withChild(DictionarySection);
 export const ChatPage = withChild(ChatSection);
 export const SettingsPage = withChild(SettingsSection);

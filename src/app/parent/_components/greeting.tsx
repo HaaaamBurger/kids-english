@@ -4,8 +4,8 @@ import { plural } from "@/lib/plural";
 import type { WeekSummary } from "./week-summary";
 
 /*
-  The first block of «Огляд»: today's date, «Тиждень Соломії» underlined in lime, the brightest
-  moment of the week as a headline, the week in two sentences and three chips (new words,
+  The first block of «Огляд»: today's date, «Тиждень Соломії» underlined in lime as the heading,
+  the brightest moment of the week as its subheading, the week in two sentences and three chips (new words,
   homework, days in a row). The picture — the puppy with a book on lilac — is the banner's
   background from 768px up, the text kept clear of the puppy; on a phone only the lilac stays.
 */
@@ -109,11 +109,12 @@ export const ParentGreeting = ({
         <p className="rounded-full bg-surface-card px-3 py-1 text-sm font-bold text-brand-700 first-letter:uppercase">
           {lastWeek ? lastWeekLabel(now) : dateFormatter.format(now)}
         </p>
-        <h2 className="relative mt-1 font-display text-xl font-bold text-brand-700">
+        <h2 className="relative mt-1 font-display text-3xl leading-[1.15] font-bold text-brand-700 sm:text-4xl lg:text-[2rem] min-[1360px]:text-4xl">
           Тиждень {genitiveName(name)}
           <Underline />
         </h2>
-        <p className="mt-1 font-display text-3xl leading-[1.15] font-bold text-balance sm:text-4xl lg:text-[1.75rem] min-[1360px]:text-4xl">
+        {/* The week's highlight, as the subheading under «Тиждень Соломії». */}
+        <p className="mt-2 font-display text-xl leading-snug font-bold text-balance text-ink">
           {summary.headline}
         </p>
         <p className="max-w-[28rem] text-base leading-snug lg:text-sm min-[1360px]:text-base font-semibold text-pretty text-ink-muted">

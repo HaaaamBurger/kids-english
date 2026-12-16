@@ -225,6 +225,8 @@ export type LessonNote = {
   /** How the whole lesson went, and the note to the whole group. */
   mood: LessonMood | null;
   groupText: string;
+  /** The marks are for a test, not an ordinary lesson. */
+  isTest: boolean;
 };
 
 /**
@@ -262,6 +264,7 @@ export const notesFor = (child: ChildData): LessonNote[] =>
           repeatWords,
           mood: item.mood ?? null,
           groupText: item.text,
+          isTest: Boolean(note.isTest),
         },
       ];
     })
