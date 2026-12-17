@@ -24,7 +24,7 @@ export const CoverSlide = ({ lesson }: { lesson: Lesson }) => {
   const grammar = (lesson.grammarTopic ?? "").split(" · ").map((title) => title.trim()).filter(Boolean);
 
   return (
-    <section aria-labelledby="cover-title" className="flex h-full items-center justify-center gap-16 px-4">
+    <section aria-labelledby="cover-title" className="flex flex-1 items-center justify-center gap-16 px-4">
       <div className="flex max-w-[34rem] flex-col items-center gap-5 text-center">
         {lesson.date && (
           <p className="rounded-full bg-brand-600 px-4 py-1 text-lg font-bold text-white">
@@ -34,7 +34,7 @@ export const CoverSlide = ({ lesson }: { lesson: Lesson }) => {
         <h1
           id="cover-title"
           lang="en"
-          className={`${cardScript.className} text-[8.5rem] leading-[1.05] font-normal text-balance text-brand-800 drop-shadow-[0_3px_0_rgb(255_255_255/0.5)]`}
+          className={`${cardScript.className} text-[7rem] leading-[1.05] font-normal text-balance text-brand-800 drop-shadow-[0_3px_0_rgb(255_255_255/0.5)]`}
         >
           {lesson.slides?.title || lesson.topic}
         </h1>
@@ -42,14 +42,14 @@ export const CoverSlide = ({ lesson }: { lesson: Lesson }) => {
           <span className="h-0.5 w-16 bg-current opacity-40" />✦<span className="h-0.5 w-16 bg-current opacity-40" />
         </span>
         {grammar.length > 0 && (
-          <p lang="en" className={`${cardSerif.className} text-4xl font-semibold text-brand-700 italic`}>
+          <p lang="en" className={`${cardSerif.className} text-3xl font-semibold text-balance text-brand-700 italic`}>
             {grammar.join(" · ")}
           </p>
         )}
       </div>
 
-      {/* Sized by the slide's height with room around it, so the frame's shadow is never cut off. */}
-      <div className="aspect-[4/5] h-[78%] shrink-0">
+      {/* Sized in rem like the whole deck, with room around it, so the frame's shadow is never cut off. */}
+      <div className="aspect-[4/5] h-[26rem] shrink-0">
         <CoverPhoto topic={lesson.topic} photoId={photoId} emoji={coverEmojiFor([lesson.topic, ...words])} />
       </div>
     </section>

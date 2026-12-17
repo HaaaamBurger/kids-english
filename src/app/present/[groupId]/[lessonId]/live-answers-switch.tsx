@@ -26,7 +26,7 @@ type Props = {
 /**
  * The class screen's games with one switch: "Діти відповідають з пристроїв". Switched on, the same
  * games go on, but the quiz, «Перетягни до перекладу», "listen and choose", «Обери форму», «Напиши слово», «Збери речення» and the video take the answers from the children's
- * devices (and «Крокодил» sends the word to one child's device); the other games stay on the screen as usual.
+ * devices (and «Крокодил» and «Еліас» send the word to one child's device); the other games stay on the screen as usual.
  */
 export const LiveAnswersSwitch = ({ lesson, classPlayers, children }: Props) => {
   const [on, setOn] = useState(false);
@@ -91,6 +91,7 @@ const supports = (lesson: Lesson) => (gameId: GameId) =>
   gameId === "drag-match" ||
   gameId === "listen-and-choose" ||
   gameId === "crocodile" ||
+  gameId === "alias" ||
   (gameId === "missing-word" &&
     lessonGrammarTopics(lesson).some((topic) => topic.choose.length > 0)) ||
   (gameId === "word-order" &&
@@ -120,9 +121,10 @@ const LiveGame = ({ gameId, topicId, onFinish }: LiveGameRequest) => {
   const data = useContext(LiveDataContext);
   if (!data) return null;
   const { lesson, classPlayers, room } = data;
-  if (gameId === "crocodile") {
+  if (gameId === "crocodile" || gameId === "alias") {
     return (
       <LiveCrocodile
+        mode={gameId}
         lesson={lesson}
         classPlayers={classPlayers}
         room={room}

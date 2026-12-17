@@ -1,13 +1,14 @@
 "use client";
 
 /*
-  What a child wears, which card drops they have already opened, and the swaps they offered.
+  What a child wears, which chests they have already opened, their upgrades and the swaps they offered.
   Kept in this browser only until there's a database: losing it just undresses Kubik
   or shows the "new cards" popup again.
 */
 
 import { useSyncExternalStore } from "react";
 import { GEAR_SLOTS, findGearItem, type GearItemId, type GearSlot } from "./gear-cards";
+import type { GearUpgrade } from "./gear-upgrades";
 
 export type Outfit = Partial<Record<GearSlot, GearItemId>>;
 
@@ -18,9 +19,17 @@ export type TradeOffer = {
   createdAt: string;
 };
 
-type GearState = { outfit: Outfit; seenLessonIds: string[]; offers: TradeOffer[] };
+type GearState = {
+  outfit: Outfit;
+  /** Keys of the chests already opened ("week:2026-12-07"). */
+  seenLessonIds: string[];
+  offers: TradeOffer[];
+  upgrades: GearUpgrade[];
+  /** Test chests the teacher gave on this device ("test:<time>"). */
+  testChests: string[];
+};
 
-const EMPTY: GearState = { outfit: {}, seenLessonIds: [], offers: [] };
+const EMPTY: GearState = { outfit: {}, seenLessonIds: [], offers: [], upgrades: [], testChests: [] };
 const CHANGE_EVENT = "kids-english.gear-change";
 
 const keyFor = (studentId: string) => `kids-english.gear.${studentId}`;
@@ -47,6 +56,14 @@ const parseOffers = (raw: unknown): TradeOffer[] =>
       )
     : [];
 
+const parseUpgrades = (raw: unknown): GearUpgrade[] =>
+  Array.isArray(raw)
+    ? raw.filter(
+        (upgrade): upgrade is GearUpgrade =>
+          typeof upgrade?.at === "string" && Boolean(findGearItem(upgrade?.from)),
+      )
+    : [];
+
 const parseState = (raw: string | null): GearState => {
   if (!raw) return EMPTY;
   const parsed: unknown = JSON.parse(raw);
@@ -54,10 +71,13 @@ const parseState = (raw: string | null): GearState => {
 
   const record = parsed as Record<string, unknown>;
   const seen = Array.isArray(record.seenLessonIds) ? record.seenLessonIds : [];
+  const testChests = Array.isArray(record.testChests) ? record.testChests : [];
   return {
     outfit: parseOutfit(record.outfit),
     seenLessonIds: seen.filter((id): id is string => typeof id === "string"),
     offers: parseOffers(record.offers),
+    upgrades: parseUpgrades(record.upgrades),
+    testChests: testChests.filter((key): key is string => typeof key === "string"),
   };
 };
 
@@ -131,4 +151,22 @@ export const cancelTrade = (studentId: string, offerId: string) =>
   writeGearState(studentId, (state) => ({
     ...state,
     offers: state.offers.filter((offer) => offer.id !== offerId),
+  }));
+
+const TEST_CHESTS_PER_GIFT = 3;
+
+/** Three golden test chests, a spark each, to show the child (or parents) how chests and upgrades work. */
+export const giveTestChests = (studentId: string) =>
+  writeGearState(studentId, (state) => {
+    const at = new Date().toISOString();
+    const keys = Array.from({ length: TEST_CHESTS_PER_GIFT }, (_, index) => `test:${at}:${index}`);
+    return { ...state, testChests: [...state.testChests, ...keys] };
+  });
+
+/** Two cards of the item and a spark become the next material; what was worn stays worn, one step better. */
+export const upgradeItem = (studentId: string, from: GearItemId, to: GearItemId, slot: GearSlot) =>
+  writeGearState(studentId, (state) => ({
+    ...state,
+    outfit: state.outfit[slot] === from ? { ...state.outfit, [slot]: to } : state.outfit,
+    upgrades: [...state.upgrades, { from, at: new Date().toISOString() }],
   }));

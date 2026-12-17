@@ -76,7 +76,7 @@ const JS_DAY_TO_WEEKDAY: Weekday[] = [
   "sat",
 ];
 
-const toIsoDate = (date: Date) =>
+export const toIsoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
 export const todayIso = () => toIsoDate(new Date());

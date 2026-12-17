@@ -5,7 +5,6 @@ import Link from "next/link";
 import { plural } from "@/lib/plural";
 import type { TodaySlot } from "./dashboard-stats";
 import { giantFontFamily } from "./giant-font";
-import { handFontFamily } from "./hand-font";
 
 type MishelkaCardProps = {
   greeting: string;
@@ -77,30 +76,11 @@ export const MishelkaCard = ({
     >
       <GiantWord />
       <HeroArt />
-      <LeftDoodles />
 
       <div className="flex max-w-[27rem] flex-col items-start py-10 pl-7 @4xl:max-w-[40rem] @4xl:pl-9">
         <TodayStamp date={date} />
-        <h1 className="mt-6 font-display text-4xl leading-[1.1] @4xl:text-5xl font-bold tracking-tight text-balance">
-          {greeting}
-          {name ? (
-            <>
-              ,{" "}
-              <span
-                style={{ fontFamily: handFontFamily }}
-                className="relative inline-block -rotate-3 text-[1.35em] leading-none text-lime-500"
-              >
-                {name}
-                <HandCircle />
-              </span>
-              !
-            </>
-          ) : (
-            "!"
-          )}{" "}
-          <span aria-hidden="true" className="inline-block text-[0.8em]">
-            👋
-          </span>
+        <h1 className="mt-3 font-display text-4xl leading-[1.1] @4xl:text-5xl font-bold tracking-tight text-balance">
+          {name ? `${greeting}, ${name}!` : `${greeting}!`}
         </h1>
         <p className="mt-4 max-w-[21rem] @4xl:max-w-[27rem] text-base leading-relaxed @4xl:text-lg font-semibold text-pretty text-cream/85">
           {dayLine(slots)}
@@ -123,34 +103,18 @@ export const MishelkaCard = ({
   );
 };
 
-const weekdayFormatter = new Intl.DateTimeFormat("uk-UA", { weekday: "long" });
-const dayMonthFormatter = new Intl.DateTimeFormat("uk-UA", {
+const todayFormatter = new Intl.DateTimeFormat("uk-UA", {
+  weekday: "long",
   day: "numeric",
   month: "long",
 });
 
-/** Today as a tilted tear-off calendar leaf (day and month) beside the weekday. */
-const TodayStamp = ({ date }: { date: number }) => {
-  const parts = dayMonthFormatter.formatToParts(date);
-  const day = parts.find((part) => part.type === "day")?.value;
-  const month = parts.find((part) => part.type === "month")?.value;
-
-  return (
-    <p className="flex items-center gap-3">
-      <span className="flex min-w-16 -rotate-6 flex-col items-center overflow-hidden rounded-2xl border-2 border-ink bg-cream text-ink shadow-[0_3px_0_var(--color-ink)]">
-        <span className="w-full bg-lime-500 px-2 py-0.5 text-center text-[0.65rem] font-extrabold tracking-wide border-b-2 border-ink">
-          {month}
-        </span>
-        <span className="py-0.5 font-display text-2xl leading-tight font-bold tabular-nums">
-          {day}
-        </span>
-      </span>
-      <span className="font-display text-xl font-bold text-cream first-letter:uppercase">
-        {weekdayFormatter.format(date)}
-      </span>
-    </p>
-  );
-};
+/** Today as one quiet line: «Середа, 16 грудня». */
+const TodayStamp = ({ date }: { date: number }) => (
+  <p className="text-base font-bold text-cream/80 first-letter:uppercase">
+    {todayFormatter.format(date)}
+  </p>
+);
 
 const SCENE_ART = "/teacher/hero-mascots-art.webp";
 
@@ -178,59 +142,4 @@ const GiantWord = () => (
   >
     yapigo
   </p>
-);
-
-const SUNBURST_RAYS = Array.from({ length: 14 }, (_, i) => (i * 360) / 14);
-
-/** A few brand doodles on the text side, so the decor isn't all piled up around Мішелька. */
-const LeftDoodles = () => (
-  <div
-    aria-hidden="true"
-    className="pointer-events-none absolute inset-0 -z-10 hidden md:block"
-  >
-    <svg
-      viewBox="-24 -24 48 48"
-      className="absolute top-6 left-[18rem] size-11 stroke-[#ffb27a]"
-    >
-      {SUNBURST_RAYS.map((deg) => (
-        <path
-          key={deg}
-          d="M10 0H21"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-          transform={`rotate(${deg})`}
-        />
-      ))}
-    </svg>
-    <svg
-      viewBox="0 0 260 100"
-      fill="none"
-      className="absolute -bottom-6 -left-4 w-60 stroke-[#ff7ab8]"
-    >
-      <path
-        d="M-10 92C30 30 70 104 112 62S184 8 236 74"
-        strokeWidth="16"
-        strokeLinecap="round"
-      />
-    </svg>
-  </div>
-);
-
-/** A loose hand-drawn ellipse around the accent word, like the circled words on the brand posters. */
-const HandCircle = () => (
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 200 80"
-    preserveAspectRatio="none"
-    className="pointer-events-none absolute -inset-x-3 -inset-y-1.5 h-[calc(100%+0.75rem)] w-[calc(100%+1.5rem)] overflow-visible"
-  >
-    <path
-      d="M150 8C96 -2 18 6 6 38c-10 30 70 42 128 36 52-6 70-30 54-52-12-16-58-20-94-14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="3"
-      strokeLinecap="round"
-      vectorEffect="non-scaling-stroke"
-    />
-  </svg>
 );

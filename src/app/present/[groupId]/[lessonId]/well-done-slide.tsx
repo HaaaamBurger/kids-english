@@ -3,7 +3,11 @@
 import { Asterisk, Sparkles } from "@/components/hero-doodles";
 import { findGame } from "@/lib/catalog/games";
 import { formatDueDate } from "@/lib/due-date";
-import { useTeacherState, type Lesson } from "@/lib/teacher-store";
+import { Check, GraduationCap } from "lucide-react";
+import { useState } from "react";
+import { giveWordsToKids, groupDictionary, lessonAllWords, lessonFolderTitle } from "@/lib/group-dictionary";
+import { saveDictionary, useTeacherState, type Lesson } from "@/lib/teacher-store";
+import { BOARD_BUTTON_PRIMARY } from "./lesson-board";
 import { SlideCard } from "./slide-card";
 
 const sameTopic = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -30,7 +34,7 @@ export const WellDoneSlide = ({ lesson }: { lesson: Lesson }) => {
   const homework = homeworkFor(lesson, lessons);
 
   return (
-    <section aria-labelledby="well-done-title" className="grid h-full items-center gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
+    <section aria-labelledby="well-done-title" className="grid flex-1 items-center gap-10 grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
       <div className="relative flex flex-col items-start gap-4">
         <p aria-hidden="true" className="text-6xl">
           🎉
@@ -51,7 +55,10 @@ export const WellDoneSlide = ({ lesson }: { lesson: Lesson }) => {
         <Asterisk className="right-6 -bottom-6 size-14 rotate-12 text-brand-300" />
       </div>
 
-      <HomeworkCard homework={homework} />
+      <div className="flex flex-col gap-5">
+        <HomeworkCard homework={homework} />
+        <GiveWordsButton lesson={lesson} />
+      </div>
     </section>
   );
 };
@@ -87,5 +94,40 @@ const HomeworkDetails = ({ homework }: { homework: Lesson }) => {
       )}
       {homework.note && <p className="rounded-[18px] bg-surface-card px-5 py-3 text-2xl text-ink">{homework.note}</p>}
     </>
+  );
+};
+
+/**
+ * Every word of the lesson (the poster's and the songs') into the group's dictionary as one folder, open to the
+ * children: they find it in «Мій словник» and learn it at home. Only for a lesson shown to a group.
+ */
+const GiveWordsButton = ({ lesson }: { lesson: Lesson }) => {
+  const state = useTeacherState();
+  const [isGiven, setIsGiven] = useState(false);
+  const group = state.groups.find((item) => item.id === lesson.groupId);
+  const words = lessonAllWords(lesson);
+  if (!group || words.length === 0) return null;
+
+  const title = lessonFolderTitle(lesson.topic);
+  const give = () => {
+    const { dictionary } = groupDictionary(state, group);
+    saveDictionary(group.id, giveWordsToKids(dictionary, title, words));
+    setIsGiven(true);
+  };
+
+  if (isGiven) {
+    return (
+      <p role="status" className="flex items-center gap-2 rounded-[18px] bg-lime-300 px-5 py-3 text-xl font-bold text-ink">
+        <Check aria-hidden="true" className="size-6 shrink-0" strokeWidth={3} />
+        Готово: «{title}» уже в «Мій словник» у дітей групи «{group.name}»
+      </p>
+    );
+  }
+
+  return (
+    <button type="button" onClick={give} className={`${BOARD_BUTTON_PRIMARY} self-start`}>
+      <GraduationCap aria-hidden="true" className="size-5" strokeWidth={2.5} />
+      Задати вчити всі слова уроку ({words.length})
+    </button>
   );
 };

@@ -12,8 +12,6 @@ import { plural } from "@/lib/plural";
 import {
   activeDays,
   averageDurationMs,
-  bestStreak,
-  currentStreak,
   formatDuration,
   lastDays,
   localDay,
@@ -71,8 +69,6 @@ export const StudentReport = () => {
   const myPractices = practices.filter((item) => item.studentId === student.id);
   const sessions = sessionsOf(mine, myPractices);
   const days = activeDays(sessions);
-  const streak = currentStreak(days);
-  const best = bestStreak(days);
   const average = averageDurationMs(sessions);
   const words = wordProgressFor(lessons, mine, myPractices);
   const understands = words.filter((word) => word.level !== "learning");
@@ -118,8 +114,8 @@ export const StudentReport = () => {
               ? dayFormatter.format(new Date(last.finishedAt))
               : "Ще не грали"}
           </Stat>
-          <Stat icon="🔥" label={`Днів поспіль · рекорд ${best}`}>
-            {streak} {plural(streak, "день", "дні", "днів")}
+          <Stat icon="📚" label="Слів вивчено">
+            {understands.length} {plural(understands.length, "слово", "слова", "слів")}
           </Stat>
           <Stat icon="⏱️" label="В середньому за раз">
             {average === null ? "Ще немає даних" : formatDuration(average)}

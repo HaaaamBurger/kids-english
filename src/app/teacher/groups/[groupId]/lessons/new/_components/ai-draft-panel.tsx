@@ -38,6 +38,7 @@ export const AiDraftPanel = ({
   const [focus, setFocus] = useState("");
   const [level, setLevel] = useState<Level>(groupLevel);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [isOpen, setIsOpen] = useState(false);
   const isOwn = request.source === "own";
   const topic = request.topic || (isOwn ? focus.trim().slice(0, 160) : "");
 
@@ -93,15 +94,39 @@ export const AiDraftPanel = ({
     } catch {
       setStatus({
         kind: "error",
-        message: "Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.",
+        message:
+          "Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.",
       });
     }
   };
 
+  if (!isOpen) {
+    return (
+      <button
+        type="button"
+        onClick={() => setIsOpen(true)}
+        aria-expanded={false}
+        className="mt-5 flex w-full items-center gap-3 rounded-[20px] border-2 border-dashed border-brand-200 bg-brand-50 px-5 py-3 text-left hover:border-brand-500 focus-visible:outline-none focus-visible:shadow-focus"
+      >
+        <Sparkles
+          aria-hidden="true"
+          className="size-5 shrink-0 text-brand-600"
+        />
+        <span className="flex min-w-0 flex-col">
+          <span className="font-display font-bold text-ink">Скласти з ШІ</span>
+          <span className="text-sm text-ink-muted">
+            Необов’язково: ШІ допише речення, питання й вихідне завдання до
+            обраних слів.
+          </span>
+        </span>
+      </button>
+    );
+  }
+
   return (
     <section
       aria-labelledby="ai-draft-title"
-      className="mb-6 rounded-[20px] border-2 border-brand-200 bg-brand-50 p-5"
+      className="mt-5 rounded-[20px] border-2 border-brand-200 bg-brand-50 p-5"
     >
       <h3
         id="ai-draft-title"
@@ -114,7 +139,8 @@ export const AiDraftPanel = ({
         {isOwn
           ? "ШІ запропонує слова, граматику, речення для вправ, питання для говоріння й вихідне завдання."
           : "ШІ візьме слова й граматику обраного юніту та розділу й допише речення для вправ, питання й вихідне завдання."}{" "}
-        Чернетка лише заповнить форму нижче: перевірте й виправте все перед збереженням.
+        Чернетка лише заповнить форму нижче: перевірте й виправте все перед
+        збереженням.
       </p>
       <div className="mt-4 grid grid-cols-[1fr_12rem] items-start gap-4">
         <Field

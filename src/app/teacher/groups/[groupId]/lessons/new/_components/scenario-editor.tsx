@@ -14,7 +14,11 @@ import {
   type ScenarioStageId,
 } from "@/lib/lesson-scenario";
 import type { LessonSong } from "@/lib/song";
-import type { HomeworkReview, LessonScenario, Material } from "@/lib/teacher-store";
+import type {
+  HomeworkReview,
+  LessonScenario,
+  Material,
+} from "@/lib/teacher-store";
 import { SongEditor, type SongDraft } from "./song-editor";
 
 /** What the form keeps while editing: a switched-off stage keeps its fields in case it comes back. */
@@ -48,7 +52,9 @@ export const SCENARIO_EXIT_MAX_LENGTH = 160;
 const EXIT_TASK_MAX_LENGTH = SCENARIO_EXIT_MAX_LENGTH;
 const DIALOGUE_MAX_LENGTH = 1500;
 
-export const toScenarioDraft = (scenario: LessonScenario | undefined): ScenarioDraft => ({
+export const toScenarioDraft = (
+  scenario: LessonScenario | undefined,
+): ScenarioDraft => ({
   warmupOn: Boolean(scenario?.warmup),
   flashcards: scenario?.warmup?.flashcards ?? true,
   wordGroupId: scenario?.warmup?.wordGroupId ?? "",
@@ -81,7 +87,10 @@ export const fromScenarioDraft = (
   hasGrammar: boolean,
 ): LessonScenario | undefined => {
   const link = materials.find((material) => material.id === draft.warmupLinkId);
-  const bookPages = parseBookPages(draft.bookPages).length > 0 ? draft.bookPages.trim() : undefined;
+  const bookPages =
+    parseBookPages(draft.bookPages).length > 0
+      ? draft.bookPages.trim()
+      : undefined;
   const scenario: LessonScenario = {
     warmup:
       draft.warmupOn && (draft.flashcards || link)
@@ -101,25 +110,31 @@ export const fromScenarioDraft = (
             words: draft.song.words,
           }
         : undefined,
-    moreSongs: draft.songOn && draft.moreSongs.length > 0 ? draft.moreSongs : undefined,
+    moreSongs:
+      draft.songOn && draft.moreSongs.length > 0 ? draft.moreSongs : undefined,
     explain:
       draft.explainOn && ((draft.grammar && hasGrammar) || bookPages)
         ? { grammar: draft.grammar && hasGrammar, bookPages }
         : undefined,
     speaking: draft.speakingOn ? speakingOf(draft) : undefined,
     exitTask: draft.exitOn ? draft.exitTask.trim() || undefined : undefined,
-    homeworkReview: draft.homeworkReview.length > 0 ? draft.homeworkReview : undefined,
+    homeworkReview:
+      draft.homeworkReview.length > 0 ? draft.homeworkReview : undefined,
   };
   return Object.values(scenario).some(Boolean) ? scenario : undefined;
 };
 
 /** A song is kept with its lyrics taken apart, or just a link to listen to (its words may come later). */
 const hasSong = (song: SongDraft) =>
-  Boolean(song.url.trim()) || (Boolean(song.lyrics.trim()) && song.words.length > 0);
+  Boolean(song.url.trim()) ||
+  (Boolean(song.lyrics.trim()) && song.words.length > 0);
 
 const speakingOf = (draft: ScenarioDraft): LessonScenario["speaking"] => {
   const lines = parseDialogueLines(draft.dialogueText);
-  const dialogue = lines.length > 0 ? { situation: draft.dialogueSituation.trim(), lines } : undefined;
+  const dialogue =
+    lines.length > 0
+      ? { situation: draft.dialogueSituation.trim(), lines }
+      : undefined;
   if (draft.questions.length === 0 && !dialogue) return undefined;
   return { questions: draft.questions, dialogue };
 };
@@ -144,7 +159,9 @@ export const ScenarioEditor = ({
   topics,
 }: ScenarioEditorProps) => {
   const pages = parseBookPages(draft.bookPages);
-  const linkStillThere = materials.some((material) => material.id === draft.warmupLinkId);
+  const linkStillThere = materials.some(
+    (material) => material.id === draft.warmupLinkId,
+  );
 
   return (
     <ol className="flex flex-col gap-3">
@@ -164,8 +181,14 @@ export const ScenarioEditor = ({
           <Field label="Слова для карток" htmlFor="scenario-warmup-words">
             <Select
               id="scenario-warmup-words"
-              value={topics.some((topic) => topic.id === draft.wordGroupId) ? draft.wordGroupId : ""}
-              onChange={(event) => onChange({ wordGroupId: event.target.value })}
+              value={
+                topics.some((topic) => topic.id === draft.wordGroupId)
+                  ? draft.wordGroupId
+                  : ""
+              }
+              onChange={(event) =>
+                onChange({ wordGroupId: event.target.value })
+              }
             >
               <option value="">Усі слова уроку</option>
               {topics.map((topic) => (
@@ -208,7 +231,14 @@ export const ScenarioEditor = ({
         onToggle={() => onChange({ songOn: !draft.songOn })}
         summary="Слухаємо пісню й розбираємо слова та сленг: переклад при наведенні, гра «знайди слово»."
       >
-        <SongEditor draft={draft.song} onChange={(patch) => onChange({ song: { ...draft.song, ...patch } })} />
+        <SongEditor
+          draft={draft.song}
+          onChange={(patch) => onChange({ song: { ...draft.song, ...patch } })}
+        />
+        <MoreSongsList
+          songs={draft.moreSongs}
+          onChange={(moreSongs) => onChange({ moreSongs })}
+        />
       </StageRow>
 
       <StageRow
@@ -222,7 +252,11 @@ export const ScenarioEditor = ({
           checked={draft.grammar && hasGrammar}
           disabled={!hasGrammar}
           onToggle={() => onChange({ grammar: !draft.grammar })}
-          label={hasGrammar ? "Картка граматики уроку" : "Картка граматики (оберіть граматику в кроці 2)"}
+          label={
+            hasGrammar
+              ? "Картка граматики уроку"
+              : "Картка граматики (оберіть граматику в кроці 2)"
+          }
         />
         <Field
           label="Сторінки книги"
@@ -267,12 +301,18 @@ export const ScenarioEditor = ({
           questions={draft.questions}
           onChange={(questions) => onChange({ questions })}
         />
-        <Field label="Ситуація для діалогу" htmlFor="scenario-situation" hint="Українською, коротко: де і хто говорить.">
+        <Field
+          label="Ситуація для діалогу"
+          htmlFor="scenario-situation"
+          hint="Українською, коротко: де і хто говорить."
+        >
           <TextInput
             id="scenario-situation"
             value={draft.dialogueSituation}
             maxLength={EXIT_TASK_MAX_LENGTH}
-            onChange={(event) => onChange({ dialogueSituation: event.target.value })}
+            onChange={(event) =>
+              onChange({ dialogueSituation: event.target.value })
+            }
             autoComplete="off"
             placeholder="Ви на різдвяному ярмарку і вибираєте подарунок."
             aria-describedby="scenario-situation-hint"
@@ -289,7 +329,9 @@ export const ScenarioEditor = ({
             value={draft.dialogueText}
             maxLength={DIALOGUE_MAX_LENGTH}
             onChange={(event) => onChange({ dialogueText: event.target.value })}
-            placeholder={"Anna: What do you want for Christmas?\nTom: I want a new bike!"}
+            placeholder={
+              "Anna: What do you want for Christmas?\nTom: I want a new bike!"
+            }
             aria-describedby="scenario-dialogue-hint"
           />
         </Field>
@@ -341,7 +383,13 @@ type StageRowProps = {
   children: ReactNode;
 };
 
-const StageRow = ({ stage, checked, onToggle, summary, children }: StageRowProps) => {
+const StageRow = ({
+  stage,
+  checked,
+  onToggle,
+  summary,
+  children,
+}: StageRowProps) => {
   const inputId = `scenario-stage-${stage}`;
   return (
     <li
@@ -363,7 +411,9 @@ const StageRow = ({ stage, checked, onToggle, summary, children }: StageRowProps
         />
         <StageEmoji stage={stage} />
         <span className="min-w-0 flex-1">
-          <span className="block font-bold text-ink">{stageOf(stage).title}</span>
+          <span className="block font-bold text-ink">
+            {stageOf(stage).title}
+          </span>
           <span className="block text-sm text-ink-muted">{summary}</span>
         </span>
         <CheckMark checked={checked} />
@@ -385,7 +435,13 @@ type ToggleLineProps = {
   label: string;
 };
 
-const ToggleLine = ({ id, checked, disabled = false, onToggle, label }: ToggleLineProps) => (
+const ToggleLine = ({
+  id,
+  checked,
+  disabled = false,
+  onToggle,
+  label,
+}: ToggleLineProps) => (
   <label
     htmlFor={id}
     className="flex cursor-pointer items-center gap-3 rounded-[16px] border-2 border-line bg-surface-card px-3 py-2 has-checked:border-brand-500 has-disabled:cursor-not-allowed has-disabled:text-ink-subtle has-focus-visible:shadow-focus"
@@ -399,7 +455,11 @@ const ToggleLine = ({ id, checked, disabled = false, onToggle, label }: ToggleLi
       className="sr-only"
     />
     <CheckMark checked={checked} />
-    <span className={cn("font-bold", disabled ? "text-ink-subtle" : "text-ink")}>{label}</span>
+    <span
+      className={cn("font-bold", disabled ? "text-ink-subtle" : "text-ink")}
+    >
+      {label}
+    </span>
   </label>
 );
 
@@ -428,13 +488,19 @@ const QuestionsEditor = ({ questions, onChange }: QuestionsEditorProps) => {
               key={`${question}-${index}`}
               className="flex items-center gap-3 rounded-[16px] bg-surface-card px-4 py-2"
             >
-              <span className="font-display font-bold text-ink-brand">{index + 1}.</span>
+              <span className="font-display font-bold text-ink-brand">
+                {index + 1}.
+              </span>
               <span lang="en" className="min-w-0 flex-1 text-ink">
                 {question}
               </span>
               <button
                 type="button"
-                onClick={() => onChange(questions.filter((_, itemIndex) => itemIndex !== index))}
+                onClick={() =>
+                  onChange(
+                    questions.filter((_, itemIndex) => itemIndex !== index),
+                  )
+                }
                 aria-label={`Прибрати питання «${question}»`}
                 className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
               >
@@ -466,9 +532,15 @@ const QuestionsEditor = ({ questions, onChange }: QuestionsEditorProps) => {
               }
             }}
             lang="en"
-            placeholder={isFull ? `Щонайбільше ${MAX_QUESTIONS} питань` : "What's in your kitchen?"}
+            placeholder={
+              isFull
+                ? `Щонайбільше ${MAX_QUESTIONS} питань`
+                : "What's in your kitchen?"
+            }
             autoComplete="off"
-            aria-describedby={questions.length === 0 ? "scenario-question-hint" : undefined}
+            aria-describedby={
+              questions.length === 0 ? "scenario-question-hint" : undefined
+            }
           />
         </div>
         <Button
@@ -481,6 +553,48 @@ const QuestionsEditor = ({ questions, onChange }: QuestionsEditorProps) => {
           Додати
         </Button>
       </div>
+    </div>
+  );
+};
+
+type MoreSongsListProps = {
+  songs: LessonSong[];
+  onChange: (songs: LessonSong[]) => void;
+};
+
+/** A ready lesson's other songs on the same slide (shown as tabs): the teacher can take them out. */
+const MoreSongsList = ({ songs, onChange }: MoreSongsListProps) => {
+  if (songs.length === 0) return null;
+
+  return (
+    <div className="mt-4">
+      <p className="text-sm font-bold text-ink">Ще пісні на цьому слайді</p>
+      <p className="mb-2 text-sm text-ink-subtle">
+        Діти перемикають їх вкладками над текстом пісні.
+      </p>
+      <ul className="flex flex-col gap-2">
+        {songs.map((song, index) => (
+          <li
+            key={`${song.title}-${index}`}
+            className="flex items-center gap-3 rounded-[16px] bg-surface-card px-4 py-2"
+          >
+            <span aria-hidden="true">🎵</span>
+            <span lang="en" className="min-w-0 flex-1 font-bold text-ink">
+              {song.title || song.url}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onChange(songs.filter((_, itemIndex) => itemIndex !== index))
+              }
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-bold text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
+              Прибрати<span className="sr-only"> пісню «{song.title}»</span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 };

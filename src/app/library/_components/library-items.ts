@@ -4,6 +4,7 @@ import {
 } from "@/lib/catalog/grammar-templates";
 import { READY_LESSONS, lessonCover } from "@/lib/catalog/ready-lessons";
 import { CATALOG_WORKSHEETS } from "@/lib/catalog/worksheets";
+import { lessonAllWords } from "@/lib/group-dictionary";
 import type { DictionaryWord } from "@/lib/teacher-store";
 import type { FoundVideo } from "@/lib/videos";
 import type { Worksheet } from "@/lib/worksheets";
@@ -48,6 +49,9 @@ export const KIND_LABELS: Record<LibraryKind, string> = {
   grammar: "Граматика",
 };
 
+/** The set with every word of a ready lesson: it goes into the dictionary as one folder named after the lesson. */
+export const ALL_LESSON_WORDS_TITLE = "Усі слова уроку";
+
 const toWord = (line: string): DictionaryWord => {
   const [term = line, translation = ""] = line.split("—").map((part) => part.trim());
   return { term, translation };
@@ -71,6 +75,17 @@ const readyItems = (): LibraryItem[] =>
       words: group.terms.map((term) => byTerm.get(term) ?? { term, translation: "" }),
       search: lower(ready.title, group.title, ...group.terms),
     }));
+    // The whole lesson as one set too: the poster's words and the songs', to give the children in one go.
+    const allWords = lessonAllWords(lesson);
+    const allSet: LibraryItem = {
+      kind: "words",
+      id: `${ready.id}-all`,
+      title: ALL_LESSON_WORDS_TITLE,
+      lessonTitle: ready.title,
+      cover,
+      words: allWords,
+      search: lower(ready.title, "усі слова", ...allWords.map((word) => word.term)),
+    };
     const lessonItem: LibraryItem = {
       kind: "lesson",
       id: `lesson-${ready.id}`,
@@ -81,7 +96,7 @@ const readyItems = (): LibraryItem[] =>
       grammar: lesson.grammarTopic,
       search: lower(ready.title, lesson.grammarTopic, ...lesson.words),
     };
-    return [lessonItem, ...sets];
+    return [lessonItem, allSet, ...sets];
   });
 
 const grammarItems = (): LibraryItem[] =>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Volume2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronsLeft, ChevronsRight, Volume2 } from "lucide-react";
 import { useState } from "react";
 import { WordPhoto, WordPhotoButton, useWordImage } from "@/components/word-photo";
 import { cn } from "@/lib/cn";
@@ -62,7 +62,7 @@ export const WordSlides = ({ lesson, startAtEnd = false }: WordSlidesProps) => {
     setIndex(slides.findIndex((item) => item.kind === "word" && item.word.term === term));
 
   return (
-    <section aria-label="Слова" className="flex h-full flex-col gap-4">
+    <section aria-label="Слова" className="flex flex-1 flex-col gap-4">
       {topics.length > 1 && (
         <div role="group" aria-label="Теми слів" className="flex flex-wrap justify-center gap-1.5">
           {topics.map((topic) => (
@@ -85,40 +85,47 @@ export const WordSlides = ({ lesson, startAtEnd = false }: WordSlidesProps) => {
         <WordSlide key={slide.word.term} topic={slide.topic} word={slide.word} />
       )}
 
-      <div className="mt-auto flex items-center gap-3">
-        <div
-          role="progressbar"
-          aria-label="Слайди зі словами"
-          aria-valuemin={1}
-          aria-valuemax={slides.length}
-          aria-valuenow={index + 1}
-          className="h-2.5 flex-1 overflow-hidden rounded-full bg-brand-100"
-        >
-          <span
-            className="block h-full rounded-full bg-brand-500"
-            style={{ width: `${((index + 1) / slides.length) * 100}%` }}
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setIndex(index - 1)}
-          disabled={index === 0}
-          aria-label="Попереднє слово"
-          className={WORD_ARROW}
-        >
-          <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={2.75} />
-        </button>
-        <button
-          type="button"
-          onClick={() => setIndex(index + 1)}
-          disabled={index === lastIndex}
-          aria-label="Наступне слово"
-          className={WORD_ARROW}
-        >
-          <ArrowRight aria-hidden="true" className="size-5" strokeWidth={2.75} />
-        </button>
-      </div>
+      <WordsNavigator slides={slides} index={index} onGo={setIndex} />
     </section>
+  );
+};
+
+/** Where the class is in the words: «Слово 5 з 51», a slider to drag to any word, and jumps to the first and the last. */
+const WordsNavigator = ({ slides, index, onGo }: { slides: Slide[]; index: number; onGo: (index: number) => void }) => {
+  const lastIndex = slides.length - 1;
+  const wordCount = slides.filter((item) => item.kind === "word").length;
+  const wordNumber = slides.slice(0, index + 1).filter((item) => item.kind === "word").length;
+  const slide = slides[index];
+  const position = slide?.kind === "topic" ? `Усі слова теми «${slide.topic.title}»` : `Слово ${wordNumber} з ${wordCount}`;
+
+  return (
+    <div className="mt-auto flex items-center gap-3">
+      <p aria-live="polite" className="shrink-0 rounded-full bg-brand-600 px-4 py-1.5 font-display text-lg font-bold text-white tabular-nums">
+        {position}
+      </p>
+      <button type="button" onClick={() => onGo(0)} disabled={index === 0} aria-label="До першого слова" title="До першого слова" className={WORD_ARROW}>
+        <ChevronsLeft aria-hidden="true" className="size-5" strokeWidth={2.75} />
+      </button>
+      <button type="button" onClick={() => onGo(index - 1)} disabled={index === 0} aria-label="Попереднє слово" className={WORD_ARROW}>
+        <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={2.75} />
+      </button>
+      <input
+        type="range"
+        min={0}
+        max={lastIndex}
+        value={index}
+        onChange={(event) => onGo(Number(event.target.value))}
+        aria-label="Перейти до слова"
+        aria-valuetext={position}
+        className="h-2.5 min-w-0 flex-1 cursor-pointer accent-brand-600"
+      />
+      <button type="button" onClick={() => onGo(index + 1)} disabled={index === lastIndex} aria-label="Наступне слово" className={WORD_ARROW}>
+        <ArrowRight aria-hidden="true" className="size-5" strokeWidth={2.75} />
+      </button>
+      <button type="button" onClick={() => onGo(lastIndex)} disabled={index === lastIndex} aria-label="До останнього слова" title="До останнього слова" className={WORD_ARROW}>
+        <ChevronsRight aria-hidden="true" className="size-5" strokeWidth={2.75} />
+      </button>
+    </div>
   );
 };
 
@@ -127,12 +134,12 @@ const termSize = (term: string) => (term.length <= 8 ? "text-2xl" : term.length 
 
 /** All the topic's words with their pictures at a glance; a tile opens that word's own slide. */
 const TopicPoster = ({ topic, onOpenWord }: { topic: Topic; onOpenWord: (term: string) => void }) => (
-  <div className="flex min-h-0 flex-1 flex-col gap-4">
+  <div className="flex flex-1 flex-col gap-4">
     <SlideRibbon title={topic.title} />
     <ul
       className={cn(
-        "grid min-h-0 gap-3 overflow-y-auto overscroll-contain p-1",
-        topic.words.length > 8 ? "grid-cols-4 xl:grid-cols-6" : topic.words.length > 4 ? "grid-cols-4" : "grid-cols-2 md:grid-cols-4",
+        "grid gap-3 p-1",
+        topic.words.length > 8 ? "grid-cols-6" : topic.words.length > 4 ? "grid-cols-4" : "grid-cols-4",
       )}
     >
       {topic.words.map((word, wordIndex) => (
@@ -163,11 +170,11 @@ const TopicPoster = ({ topic, onOpenWord }: { topic: Topic; onOpenWord: (term: s
 
 /** One word, big: picture on the left; the word, its translation and «Послухати» on the right. */
 const WordSlide = ({ topic, word }: { topic: Topic; word: LessonWord }) => (
-  <div className="flex min-h-0 flex-1 flex-col gap-4">
+  <div className="flex flex-1 flex-col gap-8">
     <SlideRibbon title={topic.title} />
-    <div className="grid min-h-0 flex-1 items-center gap-12 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+    <div className="flex flex-1 items-center gap-12 px-4">
       <WordPicture term={word.term} />
-      <div className="flex flex-col items-start gap-6">
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-6">
         <p
           lang="en"
           aria-live="polite"
@@ -195,7 +202,7 @@ const WordSlide = ({ topic, word }: { topic: Topic; word: LessonWord }) => (
 /** The word's card photo if it has one, else its emoji, else its first letter. Decorative: the word is next to it. */
 const WordIcon = ({ term, className }: { term: string; className?: string }) => {
   const image = useWordImage(term);
-  if (image) return <WordPhoto image={image} alt="" className={cn("rounded-[18px]", className)} />;
+  if (image) return <WordPhoto image={image} alt="" className={cn("rounded-[18px] object-contain", className)} />;
   const emoji = emojiForWord(term);
   return (
     <span
@@ -209,25 +216,28 @@ const WordIcon = ({ term, className }: { term: string; className?: string }) => 
 };
 
 /**
- * The word's picture, big, on a lilac card. The small button in the corner lets the teacher pick a photo
- * (the same photo as on the word cards in games).
+ * The word's picture, big, one width on every slide: it fills that width with round corners and keeps its own shape
+ * (a square drawing is square, a photo is wide), so it is never cropped and nothing is drawn around it. The small
+ * button in the corner lets the teacher pick a photo (the same photo as in the games).
  */
 const WordPicture = ({ term }: { term: string }) => {
   const image = useWordImage(term);
   return (
-    <div className="relative aspect-[4/3] w-full">
-      <div className="absolute inset-0 overflow-hidden rounded-[32px] bg-[linear-gradient(160deg,var(--color-brand-200)_0%,var(--color-brand-100)_55%,var(--color-brand-50)_100%)] shadow-[0_5px_0_rgb(0_0_0/0.14)]">
-        {image ? (
-          <WordPhoto image={image} alt={term} className="size-full" />
-        ) : (
-          <span className="grid size-full place-items-center">
-            <span className="grid size-48 -rotate-6 place-items-center rounded-[40px] bg-white shadow-[0_8px_0_rgb(0_0_0/0.14)]">
-              <WordIcon term={term} className="text-9xl" />
-            </span>
+    <div className="relative w-[20rem] shrink-0">
+      {image ? (
+        <WordPhoto
+          image={image}
+          alt={term}
+          className="block aspect-auto max-h-[20rem] w-full rounded-[2rem] object-cover shadow-[0_5px_0_rgb(0_0_0/0.14)]"
+        />
+      ) : (
+        <span className="grid aspect-[4/3] w-full place-items-center rounded-[2rem] bg-[linear-gradient(160deg,var(--color-brand-200)_0%,var(--color-brand-100)_55%,var(--color-brand-50)_100%)] shadow-[0_5px_0_rgb(0_0_0/0.14)]">
+          <span className="grid size-48 -rotate-6 place-items-center rounded-[40px] bg-white shadow-[0_8px_0_rgb(0_0_0/0.14)]">
+            <WordIcon term={term} className="text-9xl" />
           </span>
-        )}
-      </div>
-      <WordPhotoButton term={term} className="absolute right-4 bottom-4 size-12 border-solid bg-white/90" />
+        </span>
+      )}
+      <WordPhotoButton term={term} className="absolute right-3 bottom-3 size-12 border-solid bg-white/90" />
     </div>
   );
 };

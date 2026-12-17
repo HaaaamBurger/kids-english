@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import type { GameId } from "./catalog/games";
+import type { Skill, SkillStars } from "./skills";
+import type { Absence } from "./attendance";
 import type { Level } from "./catalog/levels";
 import type { LessonGrammarPractice } from "./grammar-bank";
 import type { Weekday } from "./schedule";
@@ -314,7 +316,16 @@ export type HomeworkReview = {
 export type HomeworkMistake = { wrong: string; right: string; note?: string };
 
 export type DialogueLine = { speaker: string; text: string };
-export type SpeakingDialogue = { situation: string; lines: DialogueLine[] };
+/** A part in the role-play: the children make up their own lines from its task and the phrases. */
+export type DialogueRole = { title: string; task: string };
+export type SpeakingDialogue = {
+  situation: string;
+  /** A sample conversation: hidden on the slide until the teacher shows it. */
+  lines: DialogueLine[];
+  roles?: DialogueRole[];
+  /** Phrases to build their own lines from, e.g. "Can I have …, please?". */
+  phrases?: string[];
+};
 
 export type TeacherState = {
   groups: Group[];
@@ -377,7 +388,14 @@ export type PhotoSubmission = {
   reviewedAt?: string;
 };
 
-export type StudentNote = { studentId: string; text: string };
+/** A personal note to one child; the stars are for the skills that were in the lesson. */
+export type StudentNote = {
+  studentId: string;
+  text: string;
+  scores?: SkillStars;
+  /** Set when the child missed the lesson; a missed lesson has no stars. */
+  absence?: Absence;
+};
 
 export type LessonFeedback = {
   id: string;
@@ -387,6 +405,8 @@ export type LessonFeedback = {
   text: string;
   /** A personal note for each child: what went well, what to practise. */
   studentNotes?: StudentNote[];
+  /** Skills that were in the lesson; the teacher grades only these. */
+  skills?: Skill[];
   legendaryDropped: boolean;
   createdAt: string;
 };
@@ -1031,7 +1051,12 @@ export const awardLegendary = (
 export const addLessonFeedback = (
   input: Pick<
     LessonFeedback,
-    "lessonId" | "groupId" | "mood" | "text" | "studentNotes"
+    | "lessonId"
+    | "groupId"
+    | "mood"
+    | "text"
+    | "studentNotes"
+    | "skills"
   >,
 ) => {
   const state = getSnapshot();
@@ -1084,7 +1109,10 @@ export const addLessonFeedback = (
  */
 export const updateLessonFeedback = (
   lessonId: string,
-  changes: Pick<LessonFeedback, "mood" | "text" | "studentNotes">,
+  changes: Pick<
+    LessonFeedback,
+    "mood" | "text" | "studentNotes" | "skills"
+  >,
 ) => {
   const state = getSnapshot();
   writeState({

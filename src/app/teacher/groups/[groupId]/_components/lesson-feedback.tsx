@@ -4,7 +4,9 @@ import { Pencil, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Button } from "@/components/ui/button";
+import { skillsOfGames } from "@/lib/catalog/games";
 import { cn } from "@/lib/cn";
+import type { Skill, SkillStars } from "@/lib/skills";
 import { activeCollection, LESSON_LEGENDARY_CHANCE } from "@/lib/legendaries";
 import {
   addLessonFeedback,
@@ -15,6 +17,16 @@ import {
   type LessonMood,
   type Student,
 } from "@/lib/teacher-store";
+import type { Absence } from "@/lib/attendance";
+import {
+  AbsenceChip,
+  AttendancePicker,
+  hasStars,
+  LessonSkillsPicker,
+  starsForSkills,
+  StarsSummary,
+  StudentStars,
+} from "./lesson-grades";
 
 const MOODS: { mood: LessonMood; icon: string; label: string }[] = [
   { mood: "super", icon: "😍", label: "Супер" },
@@ -68,7 +80,7 @@ export const LessonFeedbackBlock = ({ lesson }: { lesson: Lesson }) => {
       className="flex items-center justify-center gap-2 rounded-[16px] border-2 border-dashed border-line-control px-4 py-3 text-sm font-bold text-ink-brand hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
     >
       <Sparkles aria-hidden="true" className="size-4" strokeWidth={2.25} />
-      Як пройшов урок? Залишити відгук групі й кожному учню
+      Як пройшов урок? Оцінити учнів і залишити відгук
     </button>
   );
 };
@@ -81,7 +93,16 @@ type SavedFeedbackProps = {
 
 const SavedFeedback = ({ saved, students, onEdit }: SavedFeedbackProps) => {
   const savedMood = MOODS.find((item) => item.mood === saved.mood);
-  const notes = (saved.studentNotes ?? []).filter((note) => note.text);
+  const graded = students.flatMap((student) => {
+    const note = saved.studentNotes?.find(
+      (item) => item.studentId === student.id,
+    );
+    if (!note || (!note.text && !hasStars(note.scores) && !note.absence))
+      return [];
+    return [
+      { student, note: note.text, stars: note.scores, absence: note.absence },
+    ];
+  });
   return (
     <div className="flex flex-col gap-2 rounded-[16px] bg-surface-muted px-4 py-3 text-sm">
       <div className="flex items-center justify-between gap-3">
@@ -99,27 +120,26 @@ const SavedFeedback = ({ saved, students, onEdit }: SavedFeedbackProps) => {
         </button>
       </div>
       {saved.text && <p className="text-ink">{saved.text}</p>}
-      {notes.length > 0 && (
+      {graded.length > 0 && (
         <ul className="flex flex-col gap-1.5">
-          {notes.map((note) => {
-            const student = students.find((item) => item.id === note.studentId);
-            return (
-              <li
-                key={note.studentId}
-                className="flex items-start gap-2 rounded-[12px] bg-surface-card px-3 py-2"
-              >
-                <GroupAvatar
-                  avatar={student?.avatar}
-                  size="sm"
-                  className="size-7 rounded-lg"
-                />
-                <p className="min-w-0 text-ink">
-                  <span className="font-bold">{student?.name ?? "Учень"}:</span>{" "}
-                  {note.text}
-                </p>
-              </li>
-            );
-          })}
+          {graded.map(({ student, note, stars, absence }) => (
+            <li
+              key={student.id}
+              className="flex items-start gap-2 rounded-[12px] bg-surface-card px-3 py-2"
+            >
+              <GroupAvatar
+                avatar={student.avatar}
+                size="sm"
+                className="size-7 rounded-lg"
+              />
+              <div className="flex min-w-0 flex-col gap-1">
+                <p className="font-bold text-ink">{student.name}</p>
+                {absence && <AbsenceChip absence={absence} />}
+                {hasStars(stars) && <StarsSummary stars={stars ?? {}} />}
+                {note && <p className="text-ink">{note}</p>}
+              </div>
+            </li>
+          ))}
         </ul>
       )}
       <p
@@ -159,29 +179,49 @@ const FeedbackForm = ({
       (saved?.studentNotes ?? []).map((note) => [note.studentId, note.text]),
     ),
   );
+  const [skills, setSkills] = useState<Skill[]>(
+    () => saved?.skills ?? skillsOfGames(lesson.gameIds),
+  );
+  const [stars, setStars] = useState<Record<string, SkillStars>>(() =>
+    Object.fromEntries(
+      (saved?.studentNotes ?? []).map((note) => [
+        note.studentId,
+        note.scores ?? {},
+      ]),
+    ),
+  );
+  const [absences, setAbsences] = useState<Record<string, Absence | undefined>>(
+    () =>
+      Object.fromEntries(
+        (saved?.studentNotes ?? []).map((note) => [
+          note.studentId,
+          note.absence,
+        ]),
+      ),
+  );
   const season = activeCollection();
 
   const save = (event: FormEvent) => {
     event.preventDefault();
     const studentNotes = students
-      .map((student) => ({
-        studentId: student.id,
-        text: (notes[student.id] ?? "").trim(),
-      }))
-      .filter((note) => note.text);
-    if (saved)
-      updateLessonFeedback(lesson.id, {
-        mood,
-        text: text.trim(),
-        studentNotes,
-      });
+      .map((student) => {
+        const absence = absences[student.id];
+        return {
+          studentId: student.id,
+          text: (notes[student.id] ?? "").trim(),
+          scores: absence ? {} : starsForSkills(stars[student.id], skills),
+          absence,
+        };
+      })
+      .filter((note) => note.text || hasStars(note.scores) || note.absence);
+    const changes = { mood, text: text.trim(), studentNotes, skills };
+
+    if (saved) updateLessonFeedback(lesson.id, changes);
     else
       addLessonFeedback({
+        ...changes,
         lessonId: lesson.id,
         groupId: lesson.groupId,
-        mood,
-        text: text.trim(),
-        studentNotes,
       });
     onDone();
   };
@@ -219,6 +259,11 @@ const FeedbackForm = ({
           ))}
         </div>
       </fieldset>
+      <LessonSkillsPicker
+        name={`skills-${lesson.id}`}
+        chosen={skills}
+        onChange={setSkills}
+      />
       <label className="flex flex-col gap-1">
         <span className="text-sm font-bold text-ink">
           Відгук групі (побачать усі діти й батьки)
@@ -235,16 +280,39 @@ const FeedbackForm = ({
       {students.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="mb-1 text-sm font-bold text-ink">
-            Кожному учню окремо (побачить лише ця дитина та її батьки)
+            Кожному учню окремо (оцінки й відгук побачить лише ця дитина та її
+            батьки)
           </legend>
           {students.map((student) => (
-            <label key={student.id} className="flex items-start gap-3">
+            <div
+              key={student.id}
+              className="flex items-start gap-3 rounded-[14px] bg-surface-card p-3"
+            >
               <GroupAvatar avatar={student.avatar} size="sm" className="mt-1" />
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex min-w-0 flex-1 flex-col gap-2">
                 <span className="text-sm font-bold text-ink">
                   {student.name}
                 </span>
+                <AttendancePicker
+                  name={`attendance-${lesson.id}-${student.id}`}
+                  studentName={student.name}
+                  absence={absences[student.id]}
+                  onChange={(next) =>
+                    setAbsences({ ...absences, [student.id]: next })
+                  }
+                />
+                {skills.length > 0 && !absences[student.id] && (
+                  <StudentStars
+                    studentName={student.name}
+                    skills={skills}
+                    stars={stars[student.id] ?? {}}
+                    onChange={(next) =>
+                      setStars({ ...stars, [student.id]: next })
+                    }
+                  />
+                )}
                 <textarea
+                  aria-label={`Відгук для ${student.name}`}
                   value={notes[student.id] ?? ""}
                   maxLength={NOTE_MAX}
                   rows={2}
@@ -254,8 +322,8 @@ const FeedbackForm = ({
                   placeholder="Що вдалося, що ще потренувати"
                   className={TEXTAREA}
                 />
-              </span>
-            </label>
+              </div>
+            </div>
           ))}
         </fieldset>
       )}

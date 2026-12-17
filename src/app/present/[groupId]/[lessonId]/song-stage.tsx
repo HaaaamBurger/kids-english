@@ -10,6 +10,9 @@ import {
   normalizeTerm,
   slangWordsOf,
   splitLyricLine,
+  tidyLyricLine,
+  versesOf,
+  type Verse,
   type LessonSong,
   type SongWord,
 } from "@/lib/song";
@@ -71,7 +74,7 @@ const ExploreMode = ({ song }: { song: LessonSong }) => {
   };
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-start gap-8 grid-cols-[minmax(0,1fr)_24rem]">
       <div className="flex flex-col gap-6">
         <Lyrics
           song={song}
@@ -91,8 +94,8 @@ const ExploreMode = ({ song }: { song: LessonSong }) => {
 };
 
 /**
- * A song without lyrics in the lesson (a lyric video on YouTube): the video big, to listen and sing along, and its
- * key words beside it, each opening its card.
+ * A song without lyrics in the lesson: the video plays right on the slide (with English subtitles when the video has
+ * them) and its key words sit beside it; a word opens its card under them.
  */
 const ListenMode = ({ song }: { song: LessonSong }) => {
   const [selected, setSelected] = useState<SongWord | null>(null);
@@ -103,11 +106,11 @@ const ListenMode = ({ song }: { song: LessonSong }) => {
   };
 
   return (
-    <div className="grid items-start justify-center gap-8 lg:grid-cols-[minmax(0,44rem)_22rem]">
+    <div className="grid items-start gap-8 grid-cols-[40rem_minmax(0,1fr)]">
       <SongPlayer song={song} />
       <div className="flex flex-col gap-6">
-        <WordCard word={selected} hint="Натисніть на слово — відкриється картка з перекладом." />
         <WordChips title="Слова з пісні" words={keyWordsOf(song.words)} fill="bg-lime-300" onPick={select} />
+        {selected && <WordCard word={selected} />}
       </div>
     </div>
   );
@@ -124,18 +127,6 @@ type LyricsProps = {
   activeLine?: number | null;
 };
 
-/** The verses: the indexes of their lines, split where the lyrics have an empty line. */
-const versesOf = (lines: string[]): number[][] =>
-  lines
-    .reduce<number[][]>(
-      (verses, line, lineIndex) => {
-        if (!line.trim()) return verses.at(-1)?.length ? [...verses, []] : verses;
-        return [...verses.slice(0, -1), [...(verses.at(-1) ?? []), lineIndex]];
-      },
-      [[]],
-    )
-    .filter((verse) => verse.length > 0);
-
 /**
  * The lyrics one verse at a time, so they fit the screen without scrolling: the arrows go to the next verse, and
  * while the device reads aloud the verse being read shows. Glossary words are buttons with their translation on hover.
@@ -145,14 +136,14 @@ const Lyrics = ({ song, onWordClick, isWordMarked, showHints = true, activeLine 
   const lines = lyricLines(song.lyrics);
   const verses = versesOf(lines);
   const [pickedVerse, setPickedVerse] = useState(0);
-  const readVerse = activeLine === null ? -1 : verses.findIndex((verse) => verse.includes(activeLine));
+  const readVerse = activeLine === null ? -1 : verses.findIndex((verse) => verse.lines.includes(activeLine));
   const verseIndex = readVerse >= 0 ? readVerse : Math.min(pickedVerse, verses.length - 1);
 
   return (
     <div lang="en" className="flex flex-col gap-4 rounded-[24px] bg-surface-card px-9 py-8 shadow-[0_5px_0_rgb(0_0_0/0.14)]">
-      {verses.length > 1 && <VerseSwitch index={verseIndex} count={verses.length} onPick={setPickedVerse} />}
+      {verses.length > 1 && <VerseSwitch index={verseIndex} verses={verses} onPick={setPickedVerse} />}
       <div>
-        {(verses[verseIndex] ?? []).map((lineIndex) => (
+        {(verses[verseIndex]?.lines ?? []).map((lineIndex) => (
           <p
             key={lineIndex}
             className={cn(
@@ -160,7 +151,7 @@ const Lyrics = ({ song, onWordClick, isWordMarked, showHints = true, activeLine 
               activeLine === lineIndex && "bg-gold-100",
             )}
           >
-            {splitLyricLine(lines[lineIndex] ?? "", glossary).map((piece, pieceIndex) =>
+            {splitLyricLine(tidyLyricLine(lines[lineIndex] ?? ""), glossary).map((piece, pieceIndex) =>
               piece.kind === "text" ? (
                 <span key={pieceIndex}>{piece.text}</span>
               ) : (
@@ -181,30 +172,35 @@ const Lyrics = ({ song, onWordClick, isWordMarked, showHints = true, activeLine 
   );
 };
 
-type VerseSwitchProps = { index: number; count: number; onPick: (index: number) => void };
+type VerseSwitchProps = { index: number; verses: Verse[]; onPick: (index: number) => void };
+
+const verseTitle = (verse: Verse | undefined) => (verse?.isChorus ? "Приспів" : `Куплет ${verse?.number ?? 1}`);
 
 const VERSE_ARROW =
   "flex size-11 items-center justify-center rounded-full bg-brand-600 text-white shadow-[0_4px_0_var(--color-brand-900)] transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus active:translate-y-0.5 disabled:opacity-30 disabled:hover:translate-y-0";
 
-const VerseSwitch = ({ index, count, onPick }: VerseSwitchProps) => (
+const VerseSwitch = ({ index, verses, onPick }: VerseSwitchProps) => (
   <div lang="uk" className="flex items-center justify-between gap-4">
     <button
       type="button"
       onClick={() => onPick(index - 1)}
       disabled={index === 0}
-      aria-label="Попередній куплет"
+      aria-label="Попередня частина пісні"
       className={VERSE_ARROW}
     >
       <ChevronLeft aria-hidden="true" className="size-6" strokeWidth={3} />
     </button>
-    <p aria-live="polite" className="font-display text-xl font-bold text-ink-muted">
-      Куплет {index + 1} з {count}
+    <p aria-live="polite" className="flex flex-col items-center font-display text-xl font-bold text-ink">
+      {verseTitle(verses[index])}
+      <span className="text-sm text-ink-muted tabular-nums">
+        {index + 1} з {verses.length}
+      </span>
     </p>
     <button
       type="button"
       onClick={() => onPick(index + 1)}
-      disabled={index === count - 1}
-      aria-label="Наступний куплет"
+      disabled={index === verses.length - 1}
+      aria-label="Наступна частина пісні"
       className={VERSE_ARROW}
     >
       <ChevronRight aria-hidden="true" className="size-6" strokeWidth={3} />
@@ -221,6 +217,7 @@ type LyricWordProps = {
 };
 
 const LyricWord = ({ text, word, isMarked, showHint, onClick }: LyricWordProps) => (
+  // The hint starts at the word's left edge: centred, it ran off the card for the first word of a line.
   <button
     type="button"
     onClick={onClick}
@@ -241,7 +238,7 @@ const LyricWord = ({ text, word, isMarked, showHint, onClick }: LyricWordProps) 
       <span
         lang="uk"
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 hidden -translate-x-1/2 rounded-[14px] bg-ink px-4 py-2 text-xl font-bold whitespace-nowrap text-white shadow-[0_5px_0_rgb(0_0_0/0.14)] group-hover:block group-focus-visible:block"
+        className="pointer-events-none absolute bottom-full left-0 z-20 mb-2 hidden rounded-[14px] bg-ink px-4 py-2 text-xl font-bold whitespace-nowrap text-white shadow-[0_5px_0_rgb(0_0_0/0.14)] group-hover:block group-focus-visible:block"
       >
         {word.translation}
       </span>
@@ -250,13 +247,7 @@ const LyricWord = ({ text, word, isMarked, showHint, onClick }: LyricWordProps) 
 );
 
 /** The open word: big, its translation, the slang note and «Послухати». */
-const WordCard = ({
-  word,
-  hint = "Наведіть на слово в пісні — з'явиться переклад. Натисніть — відкриється картка.",
-}: {
-  word: SongWord | null;
-  hint?: string;
-}) => (
+const WordCard = ({ word }: { word: SongWord | null }) => (
   <SlideCard label={word?.isSlang ? "Сленг" : "Слово"} emoji={word?.isSlang ? "😎" : "🔎"} className="px-7 pb-7">
     {word ? (
       <div className="flex flex-col items-start gap-3 pr-16">
@@ -271,7 +262,10 @@ const WordCard = ({
         </button>
       </div>
     ) : (
-      <p className="pr-16 text-xl text-ink-muted">{hint}</p>
+      <p className="pr-16 text-xl text-ink-muted">
+        <span aria-hidden="true">👆 </span>
+        <span lang="en">Click a word</span>
+      </p>
     )}
   </SlideCard>
 );
@@ -351,7 +345,7 @@ const useLyricsReader = (lyrics: string): LyricsReader => {
  */
 const SongPlayer = ({ song, reader }: { song: LessonSong; reader?: LyricsReader }) => {
   if (song.url && song.opensOnYouTube) return <YouTubeCard song={song} url={song.url} />;
-  if (song.url && youtubeIdOf(song.url)) return <SongVideo url={song.url} />;
+  if (song.url && youtubeIdOf(song.url)) return <SongVideo song={song} url={song.url} />;
   if (song.url && AUDIO_FILE.test(song.url)) {
     return <audio controls src={song.url} className="w-full" aria-label={`Пісня ${song.title}`} />;
   }
@@ -388,7 +382,7 @@ const SongPlayer = ({ song, reader }: { song: LessonSong; reader?: LyricsReader 
   );
 };
 
-/** A video that can't play here: its cover and a big button that opens it on YouTube in a new tab. */
+/** A video whose owner doesn't let it play on other sites: its cover and a big button that opens it on YouTube. */
 const YouTubeCard = ({ song, url }: { song: LessonSong; url: string }) => {
   const videoId = youtubeIdOf(url);
 
@@ -419,18 +413,31 @@ const YouTubeCard = ({ song, url }: { song: LessonSong; url: string }) => {
   );
 };
 
-const SongVideo = ({ url }: { url?: string }) => {
-  const videoId = url ? youtubeIdOf(url) : null;
+/**
+ * The video on the slide. English subtitles are switched on, so the class sees the words while it plays (when the
+ * video has them). Some music videos refuse to play outside YouTube: the link under it opens the video there.
+ */
+const SongVideo = ({ song, url }: { song: LessonSong; url: string }) => {
+  const videoId = youtubeIdOf(url);
   if (!videoId) return null;
 
   return (
-    <iframe
-      src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0`}
-      title="Пісня"
-      allow="autoplay; encrypted-media; picture-in-picture"
-      allowFullScreen
-      className="aspect-video w-full rounded-[20px] border-2 border-line bg-ink shadow-[0_5px_0_rgb(0_0_0/0.14)]"
-    />
+    <div className="flex flex-col items-end gap-2">
+      <iframe
+        src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&cc_load_policy=1&cc_lang_pref=en&hl=en`}
+        title={song.title ? `Пісня «${song.title}»` : "Пісня"}
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        // YouTube refuses to play an embed that doesn't say which site it is on.
+        referrerPolicy="strict-origin-when-cross-origin"
+        allowFullScreen
+        className="aspect-video w-full rounded-[20px] border-2 border-line bg-ink shadow-[0_5px_0_rgb(0_0_0/0.14)]"
+      />
+      <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 text-base font-bold text-ink-muted underline-offset-4 hover:underline">
+        <ExternalLink aria-hidden="true" className="size-4" strokeWidth={2.5} />
+        Не грає? Відкрити на YouTube
+        <span className="sr-only"> (відкриється в новій вкладці)</span>
+      </a>
+    </div>
   );
 };
 
@@ -473,14 +480,14 @@ const FindMode = ({ song }: { song: LessonSong }) => {
   }
 
   return (
-    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_24rem]">
+    <div className="grid items-start gap-8 grid-cols-[minmax(0,1fr)_24rem]">
       <Lyrics
         song={song}
         onWordClick={checkWord}
         isWordMarked={(word) => found.some((item) => sameWord(item, word))}
         showHints={false}
       />
-      <div className="flex flex-col gap-5 lg:sticky lg:top-6">
+      <div className="flex flex-col gap-5">
         <SlideCard label={`Знайдено ${found.length} з ${targets.length}`} emoji="🎯" className="px-7 pb-7">
           {isDone || !target ? (
             <div className="flex flex-col items-start gap-4 pr-16">

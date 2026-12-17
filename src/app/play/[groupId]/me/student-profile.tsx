@@ -178,7 +178,7 @@ export const StudentProfile = () => {
               className={cn(GAME_BUTTON_LIME, "px-5 py-2.5 text-base")}
             >
               <KubikPixel mood="happy" className="size-6" />
-              Вдягнути Кубика
+              Персонаж
             </Link>
           </section>
 
@@ -607,10 +607,10 @@ const HeroDialog = ({ dialogRef, student }: HeroDialogProps) => {
           <KubikPixel mood="happy" className="size-14 shrink-0" />
           <span className="flex-1">
             <span className="block font-display text-xl font-bold text-ink">
-              Вдягни свого Кубика ⛏️
+              Персонаж ⚔️
             </span>
             <span className="block text-ink-muted">
-              Шоломи, броня, кірки й мечі з карток, які ти отримуєш за уроки.
+              Вдягай обладунки з сундука: що кращі речі, то більші атака й броня для бою з босом.
             </span>
           </span>
           <ChevronRight aria-hidden="true" className="size-6 text-ink" strokeWidth={2.5} />

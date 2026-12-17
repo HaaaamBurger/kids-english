@@ -28,23 +28,36 @@ type SongEditorProps = {
   onChange: (patch: Partial<SongDraft>) => void;
 };
 
-type AiState = { status: "idle" } | { status: "loading" } | { status: "error"; message: string };
+type AiState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "error"; message: string };
 
 /** Asks the AI for the song's glossary: every word in context, slang marked, the key words picked. */
-const fetchSongWords = async (request: SongWordsRequest): Promise<{ words: SongWord[] } | { error: string }> => {
+const fetchSongWords = async (
+  request: SongWordsRequest,
+): Promise<{ words: SongWord[] } | { error: string }> => {
   try {
     const response = await fetch("/api/song-words", {
       method: "POST",
-      headers: { "Content-Type": "application/json", ...(await teacherAuthHeaders()) },
+      headers: {
+        "Content-Type": "application/json",
+        ...(await teacherAuthHeaders()),
+      },
       body: JSON.stringify(request),
     });
     const body: unknown = await response.json().catch(() => null);
     if (!response.ok) {
-      const message = body && typeof body === "object" && "error" in body ? String(body.error) : null;
+      const message =
+        body && typeof body === "object" && "error" in body
+          ? String(body.error)
+          : null;
       return { error: message ?? `Помилка сервера (${response.status}).` };
     }
     const parsed = SongWordsSchema.safeParse(body);
-    return parsed.success ? parsed.data : { error: "ШІ повернув незрозумілу відповідь. Спробуйте ще раз." };
+    return parsed.success
+      ? parsed.data
+      : { error: "ШІ повернув незрозумілу відповідь. Спробуйте ще раз." };
   } catch {
     return { error: "Немає зв’язку із сервером. Спробуйте ще раз." };
   }
@@ -60,7 +73,10 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
 
   const analyzeLyrics = async () => {
     setAi({ status: "loading" });
-    const result = await fetchSongWords({ title: draft.title.trim() || undefined, lyrics: draft.lyrics.trim() });
+    const result = await fetchSongWords({
+      title: draft.title.trim() || undefined,
+      lyrics: draft.lyrics.trim(),
+    });
     if ("error" in result) {
       setAi({ status: "error", message: result.error });
       return;
@@ -83,7 +99,11 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
             placeholder="Jingle Bells"
           />
         </Field>
-        <Field label="Посилання на YouTube" htmlFor="scenario-song-url" hint="Необов’язково: відео з’явиться поруч із текстом.">
+        <Field
+          label="Посилання на YouTube"
+          htmlFor="scenario-song-url"
+          hint="Необов’язково: відео з’явиться поруч із текстом."
+        >
           <TextInput
             id="scenario-song-url"
             value={draft.url}
@@ -118,7 +138,11 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
           className="h-12 py-0 text-base"
         >
           <Sparkles aria-hidden="true" className="size-5" strokeWidth={2.5} />
-          {ai.status === "loading" ? "Розбираю…" : draft.words.length > 0 ? "Розібрати ще раз" : "Розібрати слова з ШІ"}
+          {ai.status === "loading"
+            ? "Розбираю…"
+            : draft.words.length > 0
+              ? "Розібрати ще раз"
+              : "Розібрати слова з ШІ"}
         </Button>
         <p className="text-sm text-ink-subtle">
           {draft.words.length > 0
@@ -131,7 +155,12 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
           {ai.message}
         </p>
       )}
-      {draft.words.length > 0 && <SongWordsList words={draft.words} onChange={(words) => onChange({ words })} />}
+      {draft.words.length > 0 && (
+        <SongWordsList
+          words={draft.words}
+          onChange={(words) => onChange({ words })}
+        />
+      )}
     </div>
   );
 };
@@ -144,15 +173,20 @@ type SongWordsListProps = {
 /** Key words and slang open; the rest of the words folded away, all editable. */
 const SongWordsList = ({ words, onChange }: SongWordsListProps) => {
   const updateWord = (term: string, patch: Partial<SongWord>) =>
-    onChange(words.map((word) => (word.term === term ? { ...word, ...patch } : word)));
-  const removeWord = (term: string) => onChange(words.filter((word) => word.term !== term));
+    onChange(
+      words.map((word) => (word.term === term ? { ...word, ...patch } : word)),
+    );
+  const removeWord = (term: string) =>
+    onChange(words.filter((word) => word.term !== term));
   const featured = words.filter((word) => word.isKey || word.isSlang);
   const others = words.filter((word) => !word.isKey && !word.isSlang);
   const rowProps = { onUpdate: updateWord, onRemove: removeWord };
 
   return (
     <div className="flex flex-col gap-3">
-      <p className="text-sm font-bold text-ink">Ключові слова й сленг ({featured.length})</p>
+      <p className="text-sm font-bold text-ink">
+        Ключові слова й сленг ({featured.length})
+      </p>
       <ul className="flex flex-col gap-2">
         {featured.map((word) => (
           <SongWordRow key={word.term} word={word} {...rowProps} />
@@ -160,7 +194,9 @@ const SongWordsList = ({ words, onChange }: SongWordsListProps) => {
       </ul>
       {others.length > 0 && (
         <details className="rounded-[16px] border-2 border-line px-3 py-2">
-          <summary className="cursor-pointer text-sm font-bold text-ink">Інші слова пісні ({others.length})</summary>
+          <summary className="cursor-pointer text-sm font-bold text-ink">
+            Інші слова пісні ({others.length})
+          </summary>
           <ul className="mt-2 flex flex-col gap-2">
             {others.map((word) => (
               <SongWordRow key={word.term} word={word} {...rowProps} />
@@ -189,11 +225,21 @@ const SongWordRow = ({ word, onUpdate, onRemove }: SongWordRowProps) => (
     <input
       id={`song-word-${word.term}`}
       value={word.translation}
-      onChange={(event) => onUpdate(word.term, { translation: event.target.value })}
+      onChange={(event) =>
+        onUpdate(word.term, { translation: event.target.value })
+      }
       className="min-w-40 flex-1 rounded-[12px] border-2 border-line-control bg-surface-muted px-3 py-1.5 font-semibold text-ink focus:border-brand-500 focus:bg-surface-card focus:shadow-focus focus:outline-none"
     />
-    <ChipToggle label="ключове" isOn={word.isKey} onToggle={() => onUpdate(word.term, { isKey: !word.isKey })} />
-    <ChipToggle label="сленг" isOn={word.isSlang} onToggle={() => onUpdate(word.term, { isSlang: !word.isSlang })} />
+    <ChipToggle
+      label="ключове"
+      isOn={word.isKey}
+      onToggle={() => onUpdate(word.term, { isKey: !word.isKey })}
+    />
+    <ChipToggle
+      label="сленг"
+      isOn={word.isSlang}
+      onToggle={() => onUpdate(word.term, { isSlang: !word.isSlang })}
+    />
     <button
       type="button"
       onClick={() => onRemove(word.term)}
@@ -202,18 +248,30 @@ const SongWordRow = ({ word, onUpdate, onRemove }: SongWordRowProps) => (
     >
       <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
     </button>
-    {word.note && <p className="w-full pl-1 text-sm text-ink-muted">💡 {word.note}</p>}
+    {word.note && (
+      <p className="w-full pl-1 text-sm text-ink-muted">💡 {word.note}</p>
+    )}
   </li>
 );
 
-const ChipToggle = ({ label, isOn, onToggle }: { label: string; isOn: boolean; onToggle: () => void }) => (
+const ChipToggle = ({
+  label,
+  isOn,
+  onToggle,
+}: {
+  label: string;
+  isOn: boolean;
+  onToggle: () => void;
+}) => (
   <button
     type="button"
     onClick={onToggle}
     aria-pressed={isOn}
     className={cn(
       "rounded-full border-2 px-3 py-1 text-sm font-bold focus-visible:outline-none focus-visible:shadow-focus",
-      isOn ? "border-brand-600 bg-brand-600 text-white" : "border-line-strong text-ink-muted hover:bg-surface-muted",
+      isOn
+        ? "border-brand-600 bg-brand-600 text-white"
+        : "border-line-strong text-ink-muted hover:bg-surface-muted",
     )}
   >
     {label}

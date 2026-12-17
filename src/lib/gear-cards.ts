@@ -1,10 +1,7 @@
 /*
-  Gear cards ("картки спорядження"): after every passed lesson a child gets 2–3 cards with blocky armour
-  and tools for Kubik. The drop is worked out from the child's id and the lesson's id, so it is the same
-  on every visit and differs between children, and nothing extra needs to be stored.
+  Gear cards ("картки спорядження"): blocky armour and tools for Kubik. Children get them from chests
+  (see chests.ts): the better the work, the better the chest and the rarer the cards.
 */
-
-import { isPassed } from "./stickers";
 
 export const GEAR_SLOTS = ["helmet", "chest", "legs", "boots", "pickaxe", "sword"] as const;
 export type GearSlot = (typeof GEAR_SLOTS)[number];
@@ -13,6 +10,16 @@ export const GEAR_MATERIALS = ["leather", "iron", "bronze", "gold", "emerald", "
 export type GearMaterial = (typeof GEAR_MATERIALS)[number];
 
 export type GearItemId = `${GearSlot}-${GearMaterial}`;
+
+export const RARITIES = ["common", "rare", "epic", "legendary"] as const;
+export type Rarity = (typeof RARITIES)[number];
+
+export const RARITY_TITLES: Record<Rarity, string> = {
+  common: "Звичайна",
+  rare: "Рідкісна",
+  epic: "Епічна",
+  legendary: "Легендарна",
+};
 
 export type GearItem = {
   id: GearItemId;
@@ -42,6 +49,7 @@ type MaterialInfo = {
   weight: number;
   /** Rare materials shine on Kubik. */
   isShiny: boolean;
+  rarity: Rarity;
   /** Pixel colours: highlight, base, shadow. */
   shades: [string, string, string];
 };
@@ -53,6 +61,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Шкіряний", f: "Шкіряна", pl: "Шкіряні" },
     weight: 30,
     isShiny: false,
+    rarity: "common",
     shades: ["#d6a06a", "#b7793f", "#7c4a1e"],
   },
   iron: {
@@ -61,6 +70,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Залізний", f: "Залізна", pl: "Залізні" },
     weight: 25,
     isShiny: false,
+    rarity: "common",
     shades: ["#f5f5f4", "#c9c5c1", "#8a847e"],
   },
   bronze: {
@@ -69,6 +79,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Бронзовий", f: "Бронзова", pl: "Бронзові" },
     weight: 20,
     isShiny: false,
+    rarity: "rare",
     shades: ["#f0b27a", "#cd7f32", "#8a4b17"],
   },
   gold: {
@@ -77,6 +88,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Золотий", f: "Золота", pl: "Золоті" },
     weight: 12,
     isShiny: true,
+    rarity: "rare",
     shades: ["#fef08a", "#facc15", "#ca8a04"],
   },
   emerald: {
@@ -85,6 +97,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Смарагдовий", f: "Смарагдова", pl: "Смарагдові" },
     weight: 8,
     isShiny: true,
+    rarity: "epic",
     shades: ["#a7f3d0", "#34d399", "#047857"],
   },
   diamond: {
@@ -93,6 +106,7 @@ export const MATERIAL_INFO: Record<GearMaterial, MaterialInfo> = {
     adjective: { m: "Діамантовий", f: "Діамантова", pl: "Діамантові" },
     weight: 5,
     isShiny: true,
+    rarity: "legendary",
     shades: ["#cffafe", "#67e8f9", "#0891b2"],
   },
 };
@@ -199,85 +213,3 @@ export const gearSticker = (item: Pick<GearItem, "slot" | "material">) => {
     palette: { "1": light, "2": base, "3": shadow, k: OUTLINE, ...HANDLE },
   };
 };
-
-const CARDS_PER_LESSON_MIN = 2;
-const EXTRA_CARD_CHANCE = 0.5;
-
-/** FNV-1a: the same text always gives the same seed. */
-const hashText = (text: string) => {
-  let hash = 0x811c9dc5;
-
-  for (const char of text) {
-    hash ^= char.charCodeAt(0);
-    hash = Math.imul(hash, 0x01000193);
-  }
-
-  return hash >>> 0;
-};
-
-/** Mulberry32: a tiny repeatable random generator. */
-const randomFrom = (seed: number) => {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
-  };
-};
-
-const TOTAL_WEIGHT = GEAR_MATERIALS.reduce((sum, material) => sum + MATERIAL_INFO[material].weight, 0);
-
-const pickMaterial = (roll: number) => {
-  let left = roll * TOTAL_WEIGHT;
-
-  for (const material of GEAR_MATERIALS) {
-    left -= MATERIAL_INFO[material].weight;
-    if (left < 0) return material;
-  }
-
-  return GEAR_MATERIALS[0];
-};
-
-/** The 2–3 cards this child gets for this lesson. Always the same for the same pair. */
-export const cardsForLesson = (studentId: string, lessonId: string): GearItemId[] => {
-  const random = randomFrom(hashText(`${studentId}:${lessonId}`));
-  const count = CARDS_PER_LESSON_MIN + (random() < EXTRA_CARD_CHANCE ? 1 : 0);
-
-  return Array.from({ length: count }, () => {
-    const slot = GEAR_SLOTS[Math.floor(random() * GEAR_SLOTS.length)] ?? "helmet";
-    return `${slot}-${pickMaterial(random())}` as const;
-  });
-};
-
-export type CardDrop = { lessonId: string; cards: GearItemId[] };
-
-/** One drop per passed lesson, oldest first. */
-export const cardDropsFor = (studentId: string, passedLessonIds: string[]): CardDrop[] =>
-  [...new Set(passedLessonIds)].map((lessonId) => ({
-    lessonId,
-    cards: cardsForLesson(studentId, lessonId),
-  }));
-
-/** How many cards of each item the child has. */
-export const countCards = (drops: CardDrop[]) => {
-  const counts = new Map<GearItemId, number>();
-
-  for (const card of drops.flatMap((drop) => drop.cards)) {
-    counts.set(card, (counts.get(card) ?? 0) + 1);
-  }
-
-  return counts;
-};
-
-type PassedCheck = { studentId: string; lessonId: string; stickerId: string; finishedAt: string };
-
-/** The child's drops for every lesson they passed, in the order they passed them. */
-export const cardDropsForStudent = (studentId: string, completions: PassedCheck[]) =>
-  cardDropsFor(
-    studentId,
-    completions
-      .filter((completion) => completion.studentId === studentId && isPassed(completion))
-      .toSorted((a, b) => a.finishedAt.localeCompare(b.finishedAt))
-      .map((completion) => completion.lessonId),
-  );

@@ -1,3 +1,5 @@
+"use client";
+
 import { ArrowLeft } from "lucide-react";
 import type {
   PresentationTheme,
@@ -12,7 +14,7 @@ import {
 import Link from "next/link";
 import { cn } from "@/lib/cn";
 import { FitToHeight } from "./fit-to-height";
-import type { CSSProperties, ReactNode } from "react";
+import { useLayoutEffect, type CSSProperties, type ReactNode } from "react";
 import type { Exit } from "@/app/play/[groupId]/lesson/[lessonId]/lesson-runner";
 import { PixelSticker } from "@/components/pixel-sticker";
 import { findSticker, type StickerId } from "@/lib/stickers";
@@ -94,26 +96,41 @@ const EdgeStickers = () => (
 
 /**
  * At Christmas the slide is a sheet of tinted holiday paper with a painted fir garland all round it, outside the
- * paper. The paper is smaller than the screen to leave the garland room: it is 16% wider and 28% taller than the paper.
+ * paper. The paper is as large as the screen allows with the garland still whole round it (11% wider, 16% taller).
  */
-/** Text slides (song, explanation) may shrink a bit more than games before they scroll: they're read, not played. */
-const OPEN_SLIDE_MIN_SCALE = 0.55;
-
-const HOLIDAY_CARD = "w-[min(86cqw,140cqh,1560px)] rounded-[32px] px-[5.5%] pt-[5%]";
+const HOLIDAY_CARD = "w-[min(89cqw,152cqh)] rounded-[32px] px-[5.5%] pt-[5%]";
 const HOLIDAY_TOOLBAR = "absolute bottom-[9%] left-[6.5%] right-[6%] z-20";
 /** The shadow follows the garland itself, not a box round it. */
 const HOLIDAY_SHADOW = "[filter:drop-shadow(0_18px_28px_rgb(0_0_0/0.5))]";
 
+/** A long slide (the song, the games) shrinks this far to fit the card before it may scroll as a last resort. */
+const SLIDE_MIN_SCALE = 0.45;
+
 /** On the red backdrop the way back is see-through, so nothing white sits around the slide. */
 const GLASS_BUTTON =
-  "inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-5 py-2.5 text-lg font-bold text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:shadow-focus";
+  "inline-flex shrink-0 items-center gap-2 rounded-full border-2 border-white/30 bg-white/10 px-4 py-2 text-base font-bold text-white backdrop-blur transition-colors hover:bg-white/20 focus-visible:outline-none focus-visible:shadow-focus";
+
+/**
+ * The deck is drawn for a card about 80rem wide, so the page's rem follows the card's size: on a laptop, a projector
+ * or a small shared window every slide looks the same, only larger or smaller, and nothing is cut off.
+ */
+const DECK_FONT_SIZE = "clamp(8px, min(calc((100vw - 16px) * 0.0111), calc((100vh - 16px) * 0.019)), 24px)";
+
+const useDeckFontSize = () => {
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    const previous = root.style.fontSize;
+    root.style.fontSize = DECK_FONT_SIZE;
+    return () => {
+      root.style.fontSize = previous;
+    };
+  }, []);
+};
 
 export const LessonBoardShell = ({
   exit,
   toolbar,
   decorated = false,
-  framed = true,
-  openLook = "panel",
   pattern,
   cardTone,
   theme,
@@ -130,23 +147,19 @@ export const LessonBoardShell = ({
   toolbar?: ReactNode;
   /** Stickers on the edges of the slide (the explanation). */
   decorated?: boolean;
-  /**
-   * The 16:9 card with its garland. Off for long screens (the rule, the games): they get the whole screen on a plain
-   * panel and scroll there, so nothing is cut off by the frame.
-   */
-  framed?: boolean;
-  /** How an unframed screen looks: a plain panel, or (for the games) a postage stamp with tilted game tags. */
-  openLook?: OpenLook;
   children: ReactNode;
 }) => {
   const isFestive = isFestiveTheme(theme);
+  useDeckFontSize();
+
   return (
     <main
-      className={`relative isolate flex h-dvh min-h-[560px] flex-col px-4 pt-3 pb-4 ${isFestive ? "" : "bg-surface-page"}`}
+      className={`relative isolate flex h-dvh flex-col overflow-hidden p-2 ${isFestive ? "" : "bg-surface-page"}`}
       style={isFestive ? CHRISTMAS_THEME : undefined}
     >
       {isFestive && <ChristmasBackdrop />}
-      <div className="mb-3 flex items-center gap-4">
+      {/* Over the corner of the backdrop, so the slide gets the whole height of the screen. */}
+      <div className="absolute top-3 left-3 z-30">
         <Link
           href={exit.href}
           className={
@@ -157,35 +170,24 @@ export const LessonBoardShell = ({
           {exit.label}
         </Link>
       </div>
-      {framed ? (
-        <FramedSlide
-          isFestive={isFestive}
-          decorated={decorated}
-          toolbar={toolbar}
-          style={isFestive ? { ...slideCardStyle(cardTone), ...slidePatternStyle(pattern) } : undefined}
-        >
-          {children}
-        </FramedSlide>
-      ) : isFestive && openLook === "stamp" ? (
-        <StampSlide toolbar={toolbar}>{children}</StampSlide>
-      ) : (
-        <OpenSlide
-          toolbar={toolbar}
-          isFestive={isFestive}
-          style={isFestive ? { ...slideCardStyle(cardTone), ...slidePatternStyle(pattern) } : undefined}
-        >
-          {children}
-        </OpenSlide>
-      )}
+      <FramedSlide
+        isFestive={isFestive}
+        decorated={decorated}
+        toolbar={toolbar}
+        style={isFestive ? { ...slideCardStyle(cardTone), ...slidePatternStyle(pattern) } : undefined}
+      >
+        {children}
+      </FramedSlide>
     </main>
   );
 };
 
 type SlideBodyProps = { toolbar?: ReactNode; children: ReactNode };
 
-export type OpenLook = "panel" | "stamp";
-
-/** Every framed slide is the same 16:9 card, like a deck, as large as the screen allows: nothing jumps between slides. */
+/**
+ * Every slide, games and the song included, is the same 16:9 card, as large as the screen allows: nothing jumps
+ * between slides. A slide with more on it shrinks evenly to fit the card instead of scrolling.
+ */
 const FramedSlide = ({
   isFestive,
   decorated,
@@ -199,87 +201,22 @@ const FramedSlide = ({
         "relative flex aspect-video flex-col",
         isFestive
           ? cn(HOLIDAY_CARD, toolbar ? "pb-[calc(6%+4rem)]" : "pb-[4.5%]")
-          : cn("w-[min(100cqw,177cqh,1760px)] rounded-[24px] border-2 border-line bg-surface-card px-14 pt-8", toolbar ? "pb-32" : "pb-16"),
+          : cn("w-[min(100cqw,177cqh)] rounded-[24px] border-2 border-line bg-surface-card px-14 pt-8", toolbar ? "pb-32" : "pb-16"),
       )}
       style={style}
     >
       {isFestive ? <ChristmasStickers /> : decorated && <EdgeStickers />}
-      {/* A taller slide scrolls inside instead of growing the card. */}
-      <div className="relative z-20 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <FitToHeight
+        minScale={SLIDE_MIN_SCALE}
+        className="relative z-20 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain"
+      >
         {children}
-      </div>
+      </FitToHeight>
       {toolbar && (
         <div className={isFestive ? HOLIDAY_TOOLBAR : "absolute bottom-16 left-14 right-24 z-20"}>
           {toolbar}
         </div>
       )}
-    </div>
-  </div>
-);
-
-/**
- * A long screen on the whole width: a calm panel that scrolls, the slide controls pinned under it. At Christmas it is
- * the same holiday paper as the slides, with the garland round it.
- */
-const OpenSlide = ({
-  toolbar,
-  isFestive,
-  style,
-  children,
-}: SlideBodyProps & { isFestive: boolean; style?: CSSProperties }) => (
-  <div className={cn("flex min-h-0 flex-1 flex-col", isFestive && cn("px-[6%] pt-[7vh] pb-[7vh]", HOLIDAY_SHADOW))}>
-    <div
-      className={cn(
-        "relative mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col rounded-[32px]",
-        isFestive ? "" : "overflow-hidden bg-[#fbf3e8] shadow-[0_18px_40px_rgb(66_10_14/0.35)]",
-      )}
-      style={style}
-    >
-      {isFestive && <ChristmasStickers />}
-      <FitToHeight
-        centered={false}
-        minScale={OPEN_SLIDE_MIN_SCALE}
-        className={cn(
-          "relative z-20 flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain",
-          isFestive ? "px-[8%] pt-16 pb-2" : "px-10 pt-8 pb-6",
-        )}
-      >
-        {children}
-      </FitToHeight>
-      {toolbar && (
-        <div className={cn("relative z-20 py-4", isFestive ? "px-[8%] pb-20" : "border-t-2 border-[#f0e0cc] px-10")}>{toolbar}</div>
-      )}
-    </div>
-  </div>
-);
-
-/** Perforated edges like a postage stamp: round bites every 36px along each side. */
-const STAMP_EDGE: CSSProperties = {
-  maskImage:
-    "radial-gradient(12px at 12px 12px, #0000 97%, #000), linear-gradient(#000 0 0)",
-  maskPosition: "-18px -18px, 50%",
-  maskSize: "36px 36px, calc(100% - 36px) calc(100% - 36px)",
-  maskRepeat: "round, no-repeat",
-};
-
-/**
- * The games at Christmas: a violet postage stamp with a lime one peeking out under it, cream paper inside, set in the
- * garland's ring with a little dark showing round it, so the stamp's bitten edge stays in view.
- */
-const StampSlide = ({ toolbar, children }: SlideBodyProps) => (
-  <div className={cn("flex min-h-0 flex-1 flex-col px-[6%] pt-[5vh] pb-[5vh]", HOLIDAY_SHADOW)}>
-    <div className="relative mx-auto flex min-h-0 w-full max-w-[1760px] flex-1 flex-col">
-      <ChristmasStickers />
-      <div className="relative z-20 mx-[4%] my-[3.5%] flex min-h-0 flex-1 flex-col">
-        <span aria-hidden="true" className="absolute inset-0 translate-x-3 translate-y-3 rotate-[1.2deg] bg-lime-500" style={STAMP_EDGE} />
-        <span aria-hidden="true" className="absolute inset-0 bg-brand-600" style={STAMP_EDGE} />
-        <div className="relative m-5 flex min-h-0 flex-1 flex-col rounded-[10px] bg-cream shadow-[0_4px_0_rgb(36_27_51/0.18)]">
-          <FitToHeight className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-8 pt-4 pb-2">
-            {children}
-          </FitToHeight>
-          {toolbar && <div className="px-8 pb-3">{toolbar}</div>}
-        </div>
-      </div>
     </div>
   </div>
 );

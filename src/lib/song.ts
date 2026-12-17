@@ -116,3 +116,62 @@ export const slangWordsOf = (words: SongWord[]) => words.filter((word) => word.i
 
 /** Lyrics as lines; blank lines between verses are kept as verse breaks. */
 export const lyricLines = (lyrics: string) => lyrics.replace(/\r\n?/g, "\n").split("\n");
+
+/** A verse longer than this is cut into parts of VERSE_PART_LINES, so it fits the class screen. */
+const VERSE_MAX_LINES = 8;
+const VERSE_PART_LINES = 4;
+/** Pasted lyrics with an empty line after almost every line have no real verse breaks. */
+const LOOSE_LINES_SHARE = 0.6;
+
+export type Verse = {
+  /** Indexes into `lyricLines`. */
+  lines: number[];
+  isChorus: boolean;
+  /** «Куплет N»: counts verses only, the chorus has none. */
+  number: number;
+};
+
+const blocksOf = (lines: string[]) =>
+  lines
+    .reduce<number[][]>(
+      (blocks, line, lineIndex) => {
+        if (!line.trim()) return blocks.at(-1)?.length ? [...blocks, []] : blocks;
+        return [...blocks.slice(0, -1), [...(blocks.at(-1) ?? []), lineIndex]];
+      },
+      [[]],
+    )
+    .filter((block) => block.length > 0);
+
+const hasLooseLines = (blocks: number[][]) =>
+  blocks.length > 1 &&
+  blocks.filter((block) => block.length === 1).length / blocks.length > LOOSE_LINES_SHARE;
+
+const cutLong = (block: number[]) =>
+  block.length <= VERSE_MAX_LINES
+    ? [block]
+    : Array.from({ length: Math.ceil(block.length / VERSE_PART_LINES) }, (_, part) =>
+        block.slice(part * VERSE_PART_LINES, (part + 1) * VERSE_PART_LINES),
+      );
+
+const blockText = (lines: string[], block: number[]) =>
+  block.map((lineIndex) => normalizeTerm(lines[lineIndex] ?? "").toLowerCase()).join("|");
+
+/**
+ * The verses of the lyrics: split at empty lines, long ones cut into screen-sized parts, and a part
+ * that repeats is the chorus.
+ */
+export const versesOf = (lines: string[]): Verse[] => {
+  const blocks = blocksOf(lines);
+  const parts = (hasLooseLines(blocks) ? [blocks.flat()] : blocks).flatMap(cutLong);
+  const texts = parts.map((part) => blockText(lines, part));
+  let number = 0;
+
+  return parts.map((part, index) => {
+    const isChorus = texts.filter((text) => text === texts[index]).length > 1;
+    if (!isChorus) number += 1;
+    return { lines: part, isChorus, number };
+  });
+};
+
+/** «snow ,» → «snow,»: pasted lyrics often have a space before punctuation. */
+export const tidyLyricLine = (line: string) => line.replace(/\s+([,.!?;:])/g, "$1");
