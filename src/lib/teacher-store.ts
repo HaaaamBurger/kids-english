@@ -365,6 +365,22 @@ export type TeacherState = {
   notificationsSeenAt?: string;
   /** Notices the teacher deleted from her bell (ids from teacherNotices). Older data has none. */
   dismissedNoticeIds?: string[];
+  /** Test chat between a child's parents and the teacher. Only in this browser, not in the database yet. */
+  messages?: ChatMessage[];
+};
+
+export type ChatAuthor = "parent" | "teacher";
+
+/** One message in the parents–teacher chat about one child. */
+export type ChatMessage = {
+  id: string;
+  studentId: string;
+  groupId: string;
+  from: ChatAuthor;
+  text: string;
+  sentAt: string;
+  /** When the other side opened the chat after this message. */
+  readAt?: string;
 };
 
 export type LegendaryReason = "fast-homework" | "great-lesson";
@@ -586,6 +602,7 @@ const normalize = (parsed: Partial<TeacherState>): TeacherState => ({
   listenings: parsed.listenings ?? [],
   notificationsSeenAt: parsed.notificationsSeenAt,
   dismissedNoticeIds: parsed.dismissedNoticeIds ?? [],
+  messages: parsed.messages ?? [],
   dictionaries: Object.fromEntries(
     Object.entries(parsed.dictionaries ?? {}).map(([groupId, dictionary]) => [
       groupId,
@@ -648,6 +665,27 @@ export const useIsClient = () =>
     () => true,
     () => false,
   );
+
+/** Adds ready-made records (e.g. a demo child) to the lists that already exist. */
+export const appendRecords = (
+  extra: Pick<
+    TeacherState,
+    "groups" | "lessons" | "students" | "completions" | "practices" | "feedback"
+  > &
+    Pick<TeacherState, "messages">,
+) => {
+  const current = getSnapshot();
+  writeState({
+    ...current,
+    groups: [...current.groups, ...extra.groups],
+    lessons: [...current.lessons, ...extra.lessons],
+    students: [...current.students, ...extra.students],
+    completions: [...current.completions, ...extra.completions],
+    practices: [...current.practices, ...extra.practices],
+    feedback: [...current.feedback, ...extra.feedback],
+    messages: [...(current.messages ?? []), ...(extra.messages ?? [])],
+  });
+};
 
 const createId = () => crypto.randomUUID();
 
@@ -1172,6 +1210,38 @@ export const submitPhotos = (
     ],
   });
   return submission;
+};
+
+export const sendChatMessage = (
+  input: Omit<ChatMessage, "id" | "sentAt" | "readAt">,
+): ChatMessage => {
+  const message: ChatMessage = {
+    ...input,
+    id: createId(),
+    sentAt: new Date().toISOString(),
+  };
+  const state = getSnapshot();
+  writeState({ ...state, messages: [...(state.messages ?? []), message] });
+  return message;
+};
+
+/** `reader` opened the chat about this child: the other side's messages count as read. */
+export const markChatRead = (studentId: string, reader: ChatAuthor) => {
+  const state = getSnapshot();
+  const unread = (state.messages ?? []).some(
+    (item) =>
+      item.studentId === studentId && item.from !== reader && !item.readAt,
+  );
+  if (!unread) return;
+  const now = new Date().toISOString();
+  writeState({
+    ...state,
+    messages: (state.messages ?? []).map((item) =>
+      item.studentId === studentId && item.from !== reader && !item.readAt
+        ? { ...item, readAt: now }
+        : item,
+    ),
+  });
 };
 
 /** The teacher opened her notifications: everything up to now counts as seen. */

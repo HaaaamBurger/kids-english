@@ -23,6 +23,7 @@ import Link from "next/link";
 import { useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { GroupAvatar } from "@/components/group-avatar";
 import { Select } from "@/components/ui/field";
+import { TextTabs, Toggle } from "@/components/ui/toggle";
 import { GROUP_COLORS, type GroupColor } from "./group-colors";
 import { cn } from "@/lib/cn";
 import { plural } from "@/lib/plural";
@@ -1075,68 +1076,6 @@ const RATING_SHOWN = 5;
 /** The shared dropdown, made compact for card toolbars. */
 const SMALL_SELECT =
   "w-full rounded-full border-line bg-surface-card py-1 pr-9 pl-3 text-sm font-bold [&+svg]:right-3 [&+svg]:size-4";
-
-type ToggleProps<Value extends string> = {
-  label: string;
-  value: Value;
-  onChange: (value: Value) => void;
-  options: [Value, string][];
-  className?: string;
-};
-
-/** A small pill switch between two or three views. */
-const Toggle = <Value extends string>({
-  label,
-  value,
-  onChange,
-  options,
-  className,
-}: ToggleProps<Value>) => (
-  <div
-    role="radiogroup"
-    aria-label={label}
-    className={cn(
-      "flex shrink-0 gap-1 rounded-full bg-surface-muted p-1",
-      className,
-    )}
-  >
-    {options.map(([option, text]) => (
-      <button
-        key={option}
-        type="button"
-        role="radio"
-        aria-checked={value === option}
-        onClick={() => onChange(option)}
-        className="rounded-full px-3 py-1 text-sm font-bold text-ink-muted focus-visible:outline-none focus-visible:shadow-focus aria-checked:bg-surface-card aria-checked:text-ink aria-checked:shadow-sm"
-      >
-        {text}
-      </button>
-    ))}
-  </div>
-);
-
-/** Plain text tabs with an underline under the chosen one; lighter than the pill switch. */
-const TextTabs = <Value extends string>({
-  label,
-  value,
-  onChange,
-  options,
-}: ToggleProps<Value>) => (
-  <div role="radiogroup" aria-label={label} className="flex shrink-0 gap-3">
-    {options.map(([option, text]) => (
-      <button
-        key={option}
-        type="button"
-        role="radio"
-        aria-checked={value === option}
-        onClick={() => onChange(option)}
-        className="border-b-2 border-transparent py-1 text-sm font-bold text-ink-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:shadow-focus aria-checked:border-brand-600 aria-checked:text-ink"
-      >
-        {text}
-      </button>
-    ))}
-  </div>
-);
 
 /** Groups ranked by the share of their children who played this week, so small groups can win too. */
 const GroupLeague = ({ rows }: { rows: GroupRow[] }) => {
