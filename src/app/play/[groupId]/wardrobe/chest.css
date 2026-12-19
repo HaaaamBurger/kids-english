@@ -1,0 +1,216 @@
+/* The chest popup: a closed chest bobs and glows, shakes when tapped, its lid flies up,
+   rays spin behind it and the cards pop out one by one. --chest-glow is the tier's light shade. */
+
+.chest-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+}
+
+.chest-stage::before {
+  content: "";
+  position: absolute;
+  inset: 8%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--chest-glow) 0%, transparent 68%);
+  opacity: 0.55;
+  animation: chest-glow 1.8s ease-in-out infinite;
+}
+
+.chest-closed {
+  animation: chest-bob 1.6s ease-in-out infinite;
+}
+
+.chest-shaking {
+  animation: chest-shake 650ms ease-in-out both;
+}
+
+.chest-lid {
+  transform-box: fill-box;
+  transform-origin: 10% 100%;
+}
+
+.chest-lid-open {
+  animation: chest-lid-open 520ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
+.chest-rays {
+  position: absolute;
+  inset: -45%;
+  z-index: -2;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--chest-glow) 0deg 9deg, transparent 9deg 24deg);
+  mask-image: radial-gradient(circle, black 18%, transparent 66%);
+  animation:
+    chest-rays-in 500ms ease-out both,
+    chest-rays-spin 14s linear infinite;
+}
+
+.chest-card {
+  animation: chest-card-pop 560ms cubic-bezier(0.3, 1.5, 0.5, 1) both;
+}
+
+.chest-card-legendary {
+  position: relative;
+  overflow: hidden;
+}
+
+.chest-card-legendary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%);
+  animation: chest-card-shine 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes chest-glow {
+  0%,
+  100% {
+    scale: 0.92;
+    opacity: 0.45;
+  }
+  50% {
+    scale: 1.06;
+    opacity: 0.7;
+  }
+}
+
+@keyframes chest-bob {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -8px;
+  }
+}
+
+@keyframes chest-shake {
+  0%,
+  100% {
+    rotate: 0deg;
+    scale: 1;
+  }
+  15% {
+    rotate: -7deg;
+  }
+  30% {
+    rotate: 7deg;
+    scale: 1.05;
+  }
+  45% {
+    rotate: -9deg;
+  }
+  60% {
+    rotate: 9deg;
+    scale: 1.1;
+  }
+  80% {
+    rotate: -4deg;
+    scale: 1.14;
+  }
+}
+
+@keyframes chest-lid-open {
+  to {
+    translate: 0 -3px;
+    rotate: -28deg;
+  }
+}
+
+@keyframes chest-rays-in {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
+  to {
+    opacity: 0.9;
+    scale: 1;
+  }
+}
+
+@keyframes chest-rays-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes chest-card-pop {
+  from {
+    opacity: 0;
+    translate: 0 60px;
+    scale: 0.4;
+    rotate: -12deg;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+
+@keyframes chest-card-shine {
+  0%,
+  50% {
+    translate: -120% 0;
+  }
+  100% {
+    translate: 120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chest-stage::before,
+  .chest-closed,
+  .chest-shaking,
+  .chest-card,
+  .chest-card-legendary::after {
+    animation: none;
+  }
+
+  .chest-lid-open {
+    animation-duration: 1ms;
+  }
+
+  .chest-rays {
+    animation: chest-rays-in 1ms both;
+  }
+}
+
+/* Character screen: "+6 🛡️" floats up from Kubik when something better goes on. */
+.stat-pop {
+  animation: score-pop 1.4s ease-out forwards;
+}
+
+/* Sparkles around Kubik drift gently. */
+.character-sparkle {
+  animation: map-float 3.2s ease-in-out infinite;
+}
+
+.character-sparkle-late {
+  animation-delay: 1.1s;
+}
+
+/* A stat bar grows to its new length. */
+.stat-fill {
+  transition: width 500ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-pop,
+  .character-sparkle {
+    animation: none;
+  }
+
+  .stat-pop {
+    opacity: 0;
+  }
+
+  .stat-fill {
+    transition: none;
+  }
+}

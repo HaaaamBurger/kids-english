@@ -396,7 +396,9 @@ const SentenceBuilder = ({
   );
 };
 
-/** «Крокодил»: the chosen child sees the word, the others guess; after the round everyone sees it. */
+const isAlias = (crocodile: LiveCrocodile) => crocodile.mode === "alias";
+
+/** «Крокодил» / «Еліас»: the chosen child sees the word, the others guess; after the round everyone sees it. */
 const CrocodileScreen = ({
   crocodile,
   isActor,
@@ -408,7 +410,8 @@ const CrocodileScreen = ({
 }) => (
   <>
     <p className="font-bold text-ink-muted tabular-nums">
-      <span aria-hidden="true">🐊 </span>Крокодил · слово {crocodile.round} з {crocodile.total}
+      <span aria-hidden="true">{isAlias(crocodile) ? "💬" : "🐊"} </span>
+      {isAlias(crocodile) ? "Еліас" : "Крокодил"} · слово {crocodile.round} з {crocodile.total}
     </p>
     {crocodile.revealed ? (
       <>
@@ -423,14 +426,16 @@ const CrocodileScreen = ({
     ) : isActor ? (
       <>
         <h1 role="status" className="font-display text-4xl font-bold text-ink">
-          Твоя черга показувати! 🤫
+          {isAlias(crocodile) ? "Твоя черга пояснювати! 🗣️" : "Твоя черга показувати! 🤫"}
         </h1>
         <WordPrompt term={crocodile.word} compact />
         {crocodile.translation && (
           <p className="font-display text-2xl font-bold text-ink-muted">{crocodile.translation}</p>
         )}
         <p className="text-xl font-bold text-ink-muted">
-          Покажи це слово без слів. Нікому не кажи і не показуй екран!
+          {isAlias(crocodile)
+            ? "Поясни це слово англійською, але саме слово не називай. Не показуй екран!"
+            : "Покажи це слово без слів. Нікому не кажи і не показуй екран!"}
         </p>
       </>
     ) : (
@@ -442,7 +447,7 @@ const CrocodileScreen = ({
           Вгадуйте!
         </h1>
         <p className="text-2xl font-bold text-ink-muted">
-          {actorName ? `${actorName} показує слово.` : "Хтось показує слово."} Кажи відповідь
+          {actorName ?? "Хтось"} {isAlias(crocodile) ? "пояснює" : "показує"} слово. Кажи відповідь
           англійською!
         </p>
       </>

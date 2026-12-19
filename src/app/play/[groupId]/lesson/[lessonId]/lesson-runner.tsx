@@ -11,7 +11,7 @@ import { GameBackdrop } from "@/components/game-backdrop";
 import { ChunkySelect } from "@/components/ui/chunky-select";
 import { lessonCover } from "@/lib/catalog/ready-lessons";
 import { useLiveGames } from "@/lib/live-answers";
-import { findGame, PLAYABLE_GAME_IDS, type GameId } from "@/lib/catalog/games";
+import { findGame, needsLessonWords, PLAYABLE_GAME_IDS, type GameId } from "@/lib/catalog/games";
 import { cn } from "@/lib/cn";
 import { isFastHomework } from "@/lib/legendaries";
 import { speakEnglish } from "@/lib/speak";
@@ -52,7 +52,11 @@ import {
   FindMistakeGame,
   WordOrderGame,
 } from "./grammar-games";
-import { lessonGrammarTopics } from "@/lib/grammar-bank";
+import { lessonGrammarTopics, type GrammarTopic } from "@/lib/grammar-bank";
+import { isPlayableListening } from "@/lib/listening";
+import { FixSentenceGame, GrammarPathGame, TypeFormGame } from "./grammar-practice-games";
+import { ListeningGame } from "./listening-game";
+import { TeamChestsGame } from "./team-chests-game";
 import { lessonStages } from "@/lib/lesson-scenario";
 import { LessonOriginBadge } from "@/components/lesson-origin-badge";
 import { PhotoHomework } from "./photo-homework";
@@ -74,6 +78,11 @@ const GAME_ICONS: Partial<Record<GameId, string>> = {
   "missing-word": "✏️",
   "word-order": "🧱",
   "find-mistake": "🔍",
+  "grammar-path": "🥾",
+  "type-form": "🖊️",
+  "fix-sentence": "🔧",
+  "team-chests": "🧰",
+  "listening-story": "📻",
   "write-word": "⌨️",
   "write-sentence": "📝",
   quiz: "❓",
@@ -94,8 +103,19 @@ const GAME_ICONS: Partial<Record<GameId, string>> = {
 const WORKSHEET_ICON = "📄";
 /** Lives outside the component: the handlers that call it run on clicks, not during render. */
 const msSince = (start: number) => Date.now() - start;
-/** Need a grammar topic the system knows; skipped when the lesson has none. */
-const GRAMMAR_GAMES: GameId[] = ["missing-word", "word-order", "find-mistake"];
+/** What each grammar game plays. A game whose lesson has no such sentences is skipped. */
+const GRAMMAR_ITEMS: Partial<Record<GameId, (topic: GrammarTopic) => number>> = {
+  "missing-word": (topic) => topic.choose.length,
+  "type-form": (topic) => topic.choose.length,
+  "word-order": (topic) => topic.order.length,
+  "find-mistake": (topic) => topic.mistakes.length,
+  "fix-sentence": (topic) => topic.mistakes.length,
+  "grammar-path": (topic) => topic.choose.length + topic.order.length + topic.mistakes.length,
+};
+const hasGrammarFor = (id: GameId, topics: GrammarTopic[]) => {
+  const countOf = GRAMMAR_ITEMS[id];
+  return !countOf || topics.some((topic) => countOf(topic) > 0);
+};
 const KUBIK_RIVAL: BoardPlayer = { id: "kubik", name: "Кубик", bot: true };
 
 export const LessonRunner = () => {
@@ -199,9 +219,10 @@ export const Runner = ({
     (id) =>
       PLAYABLE_GAME_IDS.includes(id) &&
       (!player || !findGame(id)?.liveOnly) &&
-      (!GRAMMAR_GAMES.includes(id) || grammarTopics.length > 0) &&
+      hasGrammarFor(id, grammarTopics) &&
       (id !== "write-sentence" || sentences.length > 0) &&
-      (id !== "video-quiz" || hasVideo(lesson)),
+      (id !== "video-quiz" || hasVideo(lesson)) &&
+      (id !== "listening-story" || isPlayableListening(lesson.listening)),
   );
   const sheets = lesson.worksheets ?? [];
   const playlist: GameId[] =
@@ -223,7 +244,7 @@ export const Runner = ({
   const topicIdFor = (id: GameId) =>
     topicPicks[id] ?? lesson.gameSettings?.[id]?.wordGroupId;
 
-  if (items.length < 2 && playlist.some((id) => id !== "video-quiz")) {
+  if (items.length < 2 && playlist.some(needsLessonWords)) {
     return (
       <p className="text-center font-display text-2xl font-bold text-ink">
         У цьому завданні поки замало слів. Скажи вчительці 🙂
@@ -376,6 +397,27 @@ export const Runner = ({
           <VideoQuizGame
             key={gameKey}
             video={lesson.video}
+            onFinish={finishGame}
+          />
+        ) : gameId === "listening-story" && lesson.listening ? (
+          <ListeningGame key={gameKey} listening={lesson.listening} onFinish={finishGame} />
+        ) : gameId === "grammar-path" ? (
+          <GrammarPathGame
+            key={gameKey}
+            topics={grammarTopics}
+            practice={lesson.grammarPractice}
+            onFinish={finishGame}
+          />
+        ) : gameId === "type-form" ? (
+          <TypeFormGame key={gameKey} topics={grammarTopics} rounds={rounds} onFinish={finishGame} />
+        ) : gameId === "fix-sentence" ? (
+          <FixSentenceGame key={gameKey} topics={grammarTopics} rounds={Math.min(rounds, 8)} onFinish={finishGame} />
+        ) : gameId === "team-chests" ? (
+          <TeamChestsGame
+            key={gameKey}
+            items={gameItems}
+            topics={grammarTopics}
+            rounds={rounds}
             onFinish={finishGame}
           />
         ) : gameId === "board-race" ? (

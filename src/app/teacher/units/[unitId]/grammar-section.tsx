@@ -1,13 +1,21 @@
 "use client";
 
-import { BookmarkPlus, Lightbulb, Plus, Volume2, X } from "lucide-react";
-import { useState } from "react";
+import {
+  ArrowLeftRight,
+  BookmarkPlus,
+  Lightbulb,
+  Plus,
+  Volume2,
+  X,
+} from "lucide-react";
+import { useId, useState } from "react";
+import { MY_FOLDER } from "@/components/grammar-folder-tile";
+import { GrammarTopicPicker } from "@/components/grammar-topic-picker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, TextArea, TextInput } from "@/components/ui/field";
 import {
-  GRAMMAR_GROUPS,
-  GRAMMAR_TEMPLATES,
+  findGrammarTemplate,
   type GrammarTemplate,
 } from "@/lib/catalog/grammar-templates";
 import { cn } from "@/lib/cn";
@@ -74,6 +82,8 @@ export const GrammarSection = ({
 }: GrammarSectionProps) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [templateSaved, setTemplateSaved] = useState(false);
+  const [isPicking, setIsPicking] = useState(false);
+  const pickerId = useId();
   const active = Math.min(activeIndex, drafts.length - 1);
   const draft = drafts[active] ?? emptyGrammarDraft();
 
@@ -85,16 +95,19 @@ export const GrammarSection = ({
     );
 
   const pickTemplate = (template: GrammarTemplate | CustomGrammarTemplate) => {
-    const hasContent = draft.title || draft.rule || draft.examplesText.trim();
-    if (
-      hasContent &&
-      draft.templateId !== template.id &&
-      !window.confirm("Замінити цю тему новим видом граматики?")
-    )
+    const isSameTopic =
+      template.id !== "custom" && draft.templateId === template.id;
+    if (isSameTopic) {
+      setIsPicking(false);
+      return;
+    }
+
+    const hasText = draft.title || draft.rule || draft.examplesText.trim();
+    if (hasText && !window.confirm("Замінити тему? Ваші зміни в ній зникнуть."))
       return;
     patch({
       templateId: template.id,
-      title: template.id === "custom" ? "" : template.title,
+      title: template.title,
       rule: template.rule,
       uses: structuredClone(template.uses ?? []),
       table: template.table ? structuredClone(template.table) : undefined,
@@ -103,11 +116,32 @@ export const GrammarSection = ({
       signalText: (template.signalWords ?? []).join(", "),
     });
     setTemplateSaved(false);
+    setIsPicking(false);
+  };
+
+  const pickById = (id: string) => {
+    const template =
+      customTemplates.find((item) => item.id === id) ?? findGrammarTemplate(id);
+    if (template) pickTemplate(template);
+  };
+
+  const createTopic = (title: string) =>
+    pickTemplate({
+      id: "custom",
+      title,
+      rule: "",
+      examples: [],
+    });
+
+  const deleteTemplate = ({ id, title }: { id: string; title: string }) => {
+    if (window.confirm(`Видалити «${title}» зі списку «Мої»?`))
+      removeGrammarTemplate(id);
   };
 
   const addTopic = () => {
     onChange([...drafts, emptyGrammarDraft()]);
     setActiveIndex(drafts.length);
+    setIsPicking(true);
   };
 
   const removeTopic = (index: number) => {
@@ -115,9 +149,13 @@ export const GrammarSection = ({
     const next = drafts.filter((_, itemIndex) => itemIndex !== index);
     onChange(next.length > 0 ? next : [emptyGrammarDraft()]);
     setActiveIndex(Math.max(0, index - 1));
+    setIsPicking(false);
   };
 
-  const hasContent = Boolean(draft.templateId || draft.title);
+  const hasContent = Boolean(draft.templateId || draft.title || draft.rule);
+  const isPickerShown = isPicking || !hasContent;
+  // One empty topic is not worth a tab yet.
+  const shownTabs = drafts.length > 1 || hasContent ? drafts : [];
   const examples = draft.examplesText
     .split("\n")
     .map((line) => line.trim())
@@ -139,13 +177,16 @@ export const GrammarSection = ({
           aria-label="Теми граматики"
           className="ml-2 flex flex-wrap items-center gap-2"
         >
-          {drafts.map((item, index) => (
+          {shownTabs.map((item, index) => (
             <div key={item.key} className="flex items-center">
               <button
                 type="button"
                 role="tab"
                 aria-selected={index === active}
-                onClick={() => setActiveIndex(index)}
+                onClick={() => {
+                  setActiveIndex(index);
+                  setIsPicking(false);
+                }}
                 className={cn(
                   "rounded-full border-2 px-4 py-1.5 text-sm font-bold focus-visible:outline-none focus-visible:shadow-focus",
                   index === active
@@ -171,7 +212,7 @@ export const GrammarSection = ({
               )}
             </div>
           ))}
-          {drafts.length < MAX_TOPICS && (
+          {hasContent && drafts.length < MAX_TOPICS && (
             <button
               type="button"
               onClick={addTopic}
@@ -188,15 +229,46 @@ export const GrammarSection = ({
         role="tabpanel"
         aria-label={draft.title.trim() || `Тема ${active + 1}`}
       >
-        <GrammarPicker
-          current={draft.templateId}
-          onPick={pickTemplate}
-          customTemplates={customTemplates}
-          onRemoveCustom={removeGrammarTemplate}
-        />
-        {hasContent ? (
-          <div className="mt-6 grid grid-cols-[1.3fr_1fr] gap-6 border-t-2 border-line pt-6">
-            <div className="flex flex-col gap-5">
+        {hasContent && (
+          <button
+            type="button"
+            aria-expanded={isPicking}
+            aria-controls={pickerId}
+            onClick={() => setIsPicking((prev) => !prev)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-ink-brand hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+          >
+            <ArrowLeftRight
+              aria-hidden="true"
+              className="size-4"
+              strokeWidth={2.5}
+            />
+            Замінити тему
+          </button>
+        )}
+        <div id={pickerId} hidden={!isPickerShown} className="mt-3">
+          {isPickerShown && (
+            <GrammarTopicPicker
+              key={draft.key}
+              ownFolders={[
+                {
+                  name: MY_FOLDER,
+                  topics: customTemplates.map(({ id, title }) => ({
+                    id,
+                    title: title || "Без назви",
+                  })),
+                },
+              ]}
+              isPicked={({ id }) => id === draft.templateId}
+              onPick={({ id }) => pickById(id)}
+              onCreate={createTopic}
+              canCreateUnnamed
+              deletable={{ folder: MY_FOLDER, onDelete: deleteTemplate }}
+            />
+          )}
+        </div>
+        {hasContent && (
+          <div className="mt-6 grid gap-6 border-t-2 border-line pt-6 lg:grid-cols-[1.3fr_1fr]">
+            <div className="flex min-w-0 flex-col gap-5">
               <Field label="Тема" htmlFor={`grammar-title-${draft.key}`}>
                 <TextInput
                   id={`grammar-title-${draft.key}`}
@@ -225,7 +297,7 @@ export const GrammarSection = ({
               <Field
                 label="Слова-підказки"
                 htmlFor={`grammar-signal-${draft.key}`}
-                hint="Через кому. Підказують, що тут потрібна саме ця граматика."
+                hint="Через кому"
               >
                 <TextInput
                   id={`grammar-signal-${draft.key}`}
@@ -241,10 +313,7 @@ export const GrammarSection = ({
               {draft.table ? (
                 <div>
                   <div className="mb-2 flex items-center justify-between gap-3">
-                    <p className="text-sm font-bold text-ink">
-                      Будова · як утворюється (можна міняти клітинки, рядки й
-                      колонки)
-                    </p>
+                    <p className="text-sm font-bold text-ink">Будова</p>
                     <button
                       type="button"
                       onClick={() => patch({ table: undefined })}
@@ -259,10 +328,7 @@ export const GrammarSection = ({
                   />
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center gap-3 rounded-[16px] border-2 border-dashed border-line-strong px-4 py-3">
-                  <p className="text-sm text-ink-muted">
-                    Таблиці немає: для цієї теми вона не потрібна.
-                  </p>
+                <div>
                   <button
                     type="button"
                     onClick={() =>
@@ -287,7 +353,7 @@ export const GrammarSection = ({
               <Field
                 label="Приклади"
                 htmlFor={`grammar-examples-${draft.key}`}
-                hint="По одному в рядку. З них будуються «Пропущене слово» і «Порядок слів»."
+                hint="По одному в рядку"
               >
                 <TextArea
                   id={`grammar-examples-${draft.key}`}
@@ -299,7 +365,7 @@ export const GrammarSection = ({
                   aria-describedby={`grammar-examples-${draft.key}-hint`}
                 />
               </Field>
-              <div className="flex flex-wrap items-center gap-3 rounded-[16px] bg-surface-muted px-4 py-3">
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="secondary"
                   onClick={() => {
@@ -313,12 +379,10 @@ export const GrammarSection = ({
                     className="size-5"
                     strokeWidth={2.25}
                   />
-                  Зберегти як мій вид
+                  Зберегти в «Мої»
                 </Button>
                 <p role="status" className="text-sm text-ink-muted">
-                  {templateSaved
-                    ? "Збережено. Тепер цей вид є в колонці «Мої» для всіх юнітів."
-                    : "Щоб обирати цю граматику в інших юнітах одним кліком."}
+                  {templateSaved && "Збережено"}
                 </p>
               </div>
             </div>
@@ -331,109 +395,11 @@ export const GrammarSection = ({
               examples={examples}
             />
           </div>
-        ) : (
-          <p className="mt-5 rounded-[20px] bg-surface-muted px-5 py-4 text-ink-muted">
-            Оберіть вид вище: ми заповнимо правило, коли вживаємо, будову й
-            приклади, а праворуч покажемо, як це побачать діти. Якщо в юніті дві
-            теми, натисніть «Ще тема».
-          </p>
         )}
       </div>
     </Card>
   );
 };
-
-type GrammarPickerProps = {
-  current?: string;
-  onPick: (template: GrammarTemplate | CustomGrammarTemplate) => void;
-  customTemplates: CustomGrammarTemplate[];
-  onRemoveCustom: (id: string) => void;
-};
-
-const chipClass = (selected: boolean) =>
-  cn(
-    "w-full rounded-[14px] border-2 px-3 py-2 text-left text-sm font-bold transition-[transform,background-color] focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.98]",
-    selected
-      ? "border-brand-600 bg-brand-600 text-white"
-      : "border-line bg-surface-card text-ink hover:border-lime-300 hover:bg-lime-100",
-  );
-
-/** Choose a grammar type; the system fills everything to edit. The teacher's own types sit in "Мої". */
-const GrammarPicker = ({
-  current,
-  onPick,
-  customTemplates,
-  onRemoveCustom,
-}: GrammarPickerProps) => (
-  <div className="flex flex-col gap-4">
-    <p className="text-sm text-ink-muted">
-      <span className="font-bold text-ink">Вид граматики.</span> Оберіть, і ми
-      заповнимо правило, коли вживаємо, будову й приклади. Усе можна змінити під
-      свій урок, а свій варіант зберегти в «Мої».
-    </p>
-    <div className="grid grid-cols-6 gap-3">
-      {GRAMMAR_GROUPS.map((group) => (
-        <div key={group} className="flex flex-col gap-2">
-          <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-            {group}
-          </p>
-          {GRAMMAR_TEMPLATES.filter((template) => template.group === group).map(
-            (template) => (
-              <button
-                key={template.id}
-                type="button"
-                aria-pressed={current === template.id}
-                onClick={() => onPick(template)}
-                className={chipClass(current === template.id)}
-              >
-                {template.title}
-              </button>
-            ),
-          )}
-        </div>
-      ))}
-      <div className="flex flex-col gap-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-          Мої
-        </p>
-        {customTemplates.length === 0 ? (
-          <p className="rounded-[14px] border-2 border-dashed border-line-strong px-3 py-2 text-xs text-ink-muted">
-            Тут будуть ваші види. Заповніть граматику й натисніть «Зберегти як
-            мій вид».
-          </p>
-        ) : (
-          customTemplates.map((template) => (
-            <div key={template.id} className="relative">
-              <button
-                type="button"
-                aria-pressed={current === template.id}
-                onClick={() => onPick(template)}
-                className={cn(chipClass(current === template.id), "pr-8")}
-              >
-                {template.title || "Без назви"}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (
-                    window.confirm(
-                      `Видалити вид «${template.title || "Без назви"}» зі списку «Мої»?`,
-                    )
-                  )
-                    onRemoveCustom(template.id);
-                }}
-                aria-label={`Видалити мій вид «${template.title || "Без назви"}»`}
-                className="absolute top-1/2 right-1.5 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink-danger focus-visible:outline-none focus-visible:shadow-focus"
-              >
-                <X aria-hidden="true" className="size-3.5" strokeWidth={2.5} />
-              </button>
-            </div>
-          ))
-        )}
-      </div>
-    </div>
-  </div>
-);
 
 type UsesEditorProps = {
   uses: GrammarUse[];
@@ -450,13 +416,13 @@ const UsesEditor = ({ uses, onChange }: UsesEditorProps) => {
     );
 
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="mb-2 text-sm font-bold text-ink">Коли вживаємо</legend>
       <ul className="flex flex-col gap-2">
         {uses.map((use, index) => (
           <li
             key={index}
-            className="grid grid-cols-[1fr_1.4fr_auto] items-center gap-2"
+            className="grid grid-cols-[1fr_auto] items-center gap-2 max-sm:[&>:nth-child(2)]:row-start-2 sm:grid-cols-[1fr_1.4fr_auto]"
           >
             <TextInput
               aria-label={`Випадок ${index + 1}: коли вживаємо`}
@@ -520,7 +486,7 @@ const GrammarPreview = ({
 }: GrammarPreviewProps) => (
   <aside
     aria-label="Так побачать діти"
-    className="self-start rounded-[24px] bg-lime-100 p-5"
+    className="min-w-0 self-start rounded-[24px] bg-lime-100 p-5"
   >
     <p className="mb-3 text-xs font-bold uppercase tracking-wide text-lime-700">
       Так побачать діти
@@ -581,7 +547,7 @@ const GrammarPreview = ({
         </p>
       )}
       {table && table.rows.length > 0 && (
-        <div className="overflow-hidden rounded-[14px] border-2 border-line">
+        <div className="overflow-x-auto rounded-[14px] border-2 border-line">
           <table className="w-full text-left text-sm">
             <thead className="bg-brand-100">
               <tr>

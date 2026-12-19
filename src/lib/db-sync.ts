@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { cleanStars, isSkill, type SkillStars } from "./skills";
+import { isAbsence, type Absence } from "./attendance";
 import type {
   CustomGrammarTemplate,
   Group,
@@ -41,7 +43,13 @@ type Spec<T> = {
 
 const spec = <T>(value: Spec<T>) => value as Spec<unknown>;
 
-type Note = { lessonId: string; studentId: string; text: string };
+type Note = {
+  lessonId: string;
+  studentId: string;
+  text: string;
+  scores: SkillStars;
+  absence: Absence | null;
+};
 type Settings = {
   grammarTemplates: CustomGrammarTemplate[];
   hiddenBookIds: string[];
@@ -55,6 +63,8 @@ type Settings = {
   worksheets: TeacherState["worksheets"];
   /** Video library: links and file addresses (published ones are also in shared_materials). */
   videos: TeacherState["videos"];
+  /** Saved listenings: texts, links and file addresses. */
+  listenings?: TeacherState["listenings"];
   /** When the teacher last opened her notifications. */
   notificationsSeenAt?: string;
   /** Notices she deleted from her bell. */
@@ -81,6 +91,7 @@ const SPECS: Spec<unknown>[] = [
         dictionaries: state.dictionaries,
         worksheets: state.worksheets,
         videos: state.videos,
+        listenings: state.listenings ?? [],
         notificationsSeenAt: state.notificationsSeenAt,
         dismissedNoticeIds: state.dismissedNoticeIds ?? [],
       },
@@ -172,6 +183,7 @@ const SPECS: Spec<unknown>[] = [
         id: item.id,
         mood: item.mood,
         text: item.text,
+        skills: item.skills ?? [],
         legendaryDropped: item.legendaryDropped,
       },
       created_at: item.createdAt,
@@ -187,6 +199,8 @@ const SPECS: Spec<unknown>[] = [
           lessonId: item.lessonId,
           studentId: note.studentId,
           text: note.text,
+          scores: note.scores ?? {},
+          absence: note.absence ?? null,
         })),
       ),
     key: (item) => `${item.lessonId}:${item.studentId}`,
@@ -195,6 +209,8 @@ const SPECS: Spec<unknown>[] = [
       student_id: item.studentId,
       teacher_id: teacherId,
       text: item.text,
+      scores: item.scores,
+      absence: item.absence,
     }),
     match: (item) => ({ lesson_id: item.lessonId, student_id: item.studentId }),
   }),
@@ -399,6 +415,7 @@ export const loadState = async (
     dictionaries: settingsData.dictionaries ?? {},
     worksheets: settingsData.worksheets ?? [],
     videos: settingsData.videos ?? [],
+    listenings: settingsData.listenings ?? [],
     notificationsSeenAt:
       typeof settingsData.notificationsSeenAt === "string"
         ? settingsData.notificationsSeenAt
@@ -453,7 +470,12 @@ export const loadState = async (
             .map((note) => ({
               studentId: str(note.student_id),
               text: str(note.text),
+              scores: cleanStars(note.scores),
+              absence: isAbsence(note.absence) ? note.absence : undefined,
             })),
+          skills: Array.isArray(obj(row.data).skills)
+            ? (obj(row.data).skills as unknown[]).filter(isSkill)
+            : [],
         }) as LessonFeedback,
     ),
     completions: completions.map(

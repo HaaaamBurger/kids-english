@@ -78,7 +78,9 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
               id="video-quiz-url"
               type="url"
               value={value.url}
-              onChange={(event) => onChange({ ...value, url: event.target.value })}
+              onChange={(event) =>
+                onChange({ ...value, url: event.target.value })
+              }
               placeholder="https://www.youtube.com/watch?v=…"
               autoComplete="off"
               aria-invalid={Boolean(value.url && !videoId)}
@@ -99,7 +101,6 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
               seconds={value.end}
               onChange={(end) => onChange({ ...value, end })}
             />
-            <p className="pb-2 text-sm text-ink-muted">Щоб показати лише шматок довгого відео.</p>
           </div>
         </div>
         {videoId && (
@@ -134,7 +135,11 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
                 aria-label={`Видалити завдання ${index + 1}`}
                 className="flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface-card hover:text-ink-danger focus-visible:outline-none focus-visible:shadow-focus"
               >
-                <Trash2 aria-hidden="true" className="size-4" strokeWidth={2.5} />
+                <Trash2
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={2.5}
+                />
               </button>
             </div>
             {task.kind === "gaps" ? (
@@ -181,7 +186,10 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span id={`video-mode-${task.id}`} className="text-sm font-bold text-ink">
+                  <span
+                    id={`video-mode-${task.id}`}
+                    className="text-sm font-bold text-ink"
+                  >
                     Діти
                   </span>
                   <div
@@ -195,7 +203,8 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
                         ["typed", "пишуть"],
                       ] as const
                     ).map(([mode, label]) => {
-                      const active = (task.typed !== undefined) === (mode === "typed");
+                      const active =
+                        (task.typed !== undefined) === (mode === "typed");
                       return (
                         <button
                           key={mode}
@@ -203,12 +212,17 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
                           aria-pressed={active}
                           onClick={() =>
                             updateTask(task.id, {
-                              typed: mode === "typed" ? (task.typed ?? "") : undefined,
+                              typed:
+                                mode === "typed"
+                                  ? (task.typed ?? "")
+                                  : undefined,
                             })
                           }
                           className={cn(
                             "rounded-full px-4 py-1.5 text-sm font-bold focus-visible:outline-none focus-visible:shadow-focus",
-                            active ? "bg-sky-700 text-white" : "text-ink hover:bg-surface-muted",
+                            active
+                              ? "bg-sky-700 text-white"
+                              : "text-ink hover:bg-surface-muted",
                           )}
                         >
                           {label}
@@ -351,7 +365,9 @@ const ClipTime = ({
   seconds: number | undefined;
   onChange: (seconds: number | undefined) => void;
 }) => {
-  const [text, setText] = useState(() => (seconds === undefined ? "" : formatTime(seconds)));
+  const [text, setText] = useState(() =>
+    seconds === undefined ? "" : formatTime(seconds),
+  );
   const invalid = text.trim() !== "" && parseTime(text) === null;
   return (
     <div className="w-32">

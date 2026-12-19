@@ -41,9 +41,7 @@ export const cleanChoose = (item: ChooseItem): ChooseItem | null => {
     ...new Set(
       item.wrong
         .map((form) => form.trim())
-        .filter(
-          (form) => form && form.toLowerCase() !== answer.toLowerCase(),
-        ),
+        .filter((form) => form && form.toLowerCase() !== answer.toLowerCase()),
     ),
   ].slice(0, MAX_WRONG);
   if (!sentence.includes(BLANK) || !answer || wrong.length === 0) return null;
@@ -101,6 +99,22 @@ export const practiceToText = (
     )
     .join("\n"),
 });
+
+/** Adds one set of sentences after another; lines that are already there don't repeat. */
+export const joinPractice = (
+  first: PracticeText,
+  second: PracticeText,
+): PracticeText => {
+  const join = (a: string, b: string) =>
+    [...new Set([...lines(a), ...lines(b)])].join("\n");
+  return {
+    title: first.title || second.title,
+    rule: first.rule || second.rule,
+    choose: join(first.choose, second.choose),
+    order: join(first.order, second.order),
+    mistakes: join(first.mistakes, second.mistakes),
+  };
+};
 
 /** Back from the edited text; undefined when nothing playable is left. */
 export const practiceFromText = (

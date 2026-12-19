@@ -1,4 +1,7 @@
 import type { GrammarTable, GrammarUse } from "@/lib/teacher-store";
+import { SENTENCE_PACKS } from "./grammar-more-sentences";
+import { VERB_PACKS } from "./grammar-more-verbs";
+import type { GrammarGroup, GrammarPack } from "./grammar-pack";
 
 /*
   Ready-made grammar types. Choosing one fills the explanation, when we use it,
@@ -8,7 +11,7 @@ import type { GrammarTable, GrammarUse } from "@/lib/teacher-store";
 
 export type GrammarTemplate = {
   id: string;
-  group: "Часи" | "Речення" | "Прикметники" | "Будова слова" | "Інше";
+  group: GrammarGroup;
   title: string;
   rule: string;
   uses: GrammarUse[];
@@ -17,6 +20,26 @@ export type GrammarTemplate = {
   table?: GrammarTable;
   examples: string[];
 };
+
+const toTemplate = ({
+  id,
+  group,
+  title,
+  rule,
+  uses,
+  signalWords,
+  table,
+  examples,
+}: GrammarPack): GrammarTemplate => ({
+  id,
+  group,
+  title,
+  rule,
+  uses,
+  signalWords,
+  table,
+  examples,
+});
 
 export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   {
@@ -275,7 +298,7 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   },
   {
     id: "have-got",
-    group: "Речення",
+    group: "Дієслова",
     title: "Have got / Has got",
     rule: "Кажемо, що в когось є: речі, родичі, тварини, зовнішність. З he / she / it — has got.",
     uses: [
@@ -333,13 +356,30 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
         example: "Yes, please! / No, thank you.",
       },
     ],
-    signalWords: ["please", "thank you", "Can I…?", "Could you…?", "Would you like…?", "May I…?"],
+    signalWords: [
+      "please",
+      "thank you",
+      "Can I…?",
+      "Could you…?",
+      "Would you like…?",
+      "May I…?",
+    ],
     table: {
       columns: ["", "Питання", "Так", "Ні"],
       rows: [
         ["попросити", "Can I have a star, please?", "Yes, sure!", "Sorry, no."],
-        ["попросити про допомогу", "Could you help me, please?", "Of course!", "Sorry, I can't."],
-        ["запропонувати", "Would you like a cookie?", "Yes, please!", "No, thank you."],
+        [
+          "попросити про допомогу",
+          "Could you help me, please?",
+          "Of course!",
+          "Sorry, I can't.",
+        ],
+        [
+          "запропонувати",
+          "Would you like a cookie?",
+          "Yes, please!",
+          "No, thank you.",
+        ],
       ],
     },
     examples: [
@@ -354,18 +394,41 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
     title: "At Christmas / On Christmas Day",
     rule: "Усе свято, різдвяні дні разом — at Christmas. Один конкретний день чи вечір — on: on Christmas Day, on Christmas Eve, on New Year's Eve. А місяць — in December.",
     uses: [
-      { label: "Свято загалом, усі різдвяні дні", example: "We eat cookies at Christmas." },
-      { label: "Сам день Різдва", example: "We open presents on Christmas Day." },
-      { label: "Святвечір чи переддень Нового року", example: "On Christmas Eve my family sings carols." },
-      { label: "Ранок чи вечір саме цього дня — теж on", example: "On Christmas morning I find my stocking." },
+      {
+        label: "Свято загалом, усі різдвяні дні",
+        example: "We eat cookies at Christmas.",
+      },
+      {
+        label: "Сам день Різдва",
+        example: "We open presents on Christmas Day.",
+      },
+      {
+        label: "Святвечір чи переддень Нового року",
+        example: "On Christmas Eve my family sings carols.",
+      },
+      {
+        label: "Ранок чи вечір саме цього дня — теж on",
+        example: "On Christmas morning I find my stocking.",
+      },
     ],
-    signalWords: ["at Christmas", "at New Year", "on Christmas Day", "on Christmas Eve", "on New Year's Eve", "in December"],
+    signalWords: [
+      "at Christmas",
+      "at New Year",
+      "on Christmas Day",
+      "on Christmas Eve",
+      "on New Year's Eve",
+      "in December",
+    ],
     table: {
       columns: ["", "Коли", "Приклад"],
       rows: [
         ["at", "свято загалом", "I get presents at Christmas."],
         ["on", "конкретний день", "We decorate the tree on Christmas Eve."],
-        ["on", "ранок чи вечір того дня", "On Christmas morning we open presents."],
+        [
+          "on",
+          "ранок чи вечір того дня",
+          "On Christmas morning we open presents.",
+        ],
         ["in", "місяць", "We have snow in December."],
       ],
     },
@@ -377,7 +440,7 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   },
   {
     id: "can",
-    group: "Речення",
+    group: "Дієслова",
     title: "Can / Can't",
     rule: "Що хтось уміє чи може. Після can дієслово без змін і без -s.",
     uses: [
@@ -437,7 +500,7 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   },
   {
     id: "possessive-adjectives",
-    group: "Прикметники",
+    group: "Іменники й займенники",
     title: "Possessive adjectives",
     rule: "Кажемо, чиє щось. Ставимо перед іменником: my, your, his, her, its, our, their.",
     uses: [
@@ -490,7 +553,7 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   },
   {
     id: "plural-nouns",
-    group: "Будова слова",
+    group: "Іменники й займенники",
     title: "Plural nouns",
     rule: "Кажемо про багато речей. Зазвичай + -s, після s, sh, ch, x — + -es, є винятки.",
     uses: [
@@ -541,6 +604,8 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
       "The lamp is next to the sofa.",
     ],
   },
+  ...VERB_PACKS.map(toTemplate),
+  ...SENTENCE_PACKS.map(toTemplate),
   {
     id: "custom",
     group: "Інше",
@@ -552,13 +617,15 @@ export const GRAMMAR_TEMPLATES: GrammarTemplate[] = [
   },
 ];
 
-export const GRAMMAR_GROUPS = [
+export const GRAMMAR_GROUPS: GrammarGroup[] = [
   "Часи",
+  "Дієслова",
   "Речення",
   "Прикметники",
+  "Іменники й займенники",
   "Будова слова",
   "Інше",
-] as const;
+];
 
 export const findGrammarTemplate = (id?: string) =>
   GRAMMAR_TEMPLATES.find((template) => template.id === id);

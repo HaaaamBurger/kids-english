@@ -13,6 +13,7 @@ import { isWorksheetSection } from "./worksheets";
 
 const TABLE = "shared_materials";
 const BUCKET = "videos";
+const AUDIO_BUCKET = "audio";
 
 const signedInTeacherId = async () => {
   const supabase = getSupabase();
@@ -37,6 +38,18 @@ export const storeVideoFile = async (
     .upload(path, file, { contentType: file.type, upsert: true });
   if (error) throw error;
   return { url: supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl };
+};
+
+/** With the database the sound goes to the public "audio" bucket, so children's devices can play it; otherwise into this browser. */
+export const storeAudioFile = async (file: File): Promise<{ url?: string; fileId?: string }> => {
+  const supabase = getSupabase();
+  const teacherId = await signedInTeacherId();
+  if (!supabase || !teacherId) return { fileId: await savePhoto(file) };
+  const extension = file.name.split(".").pop()?.toLowerCase() || "mp3";
+  const path = `${teacherId}/${crypto.randomUUID()}.${extension}`;
+  const { error } = await supabase.storage.from(AUDIO_BUCKET).upload(path, file, { contentType: file.type });
+  if (error) throw error;
+  return { url: supabase.storage.from(AUDIO_BUCKET).getPublicUrl(path).data.publicUrl };
 };
 
 /** A playable address: the link itself, or the file from this browser's storage. */

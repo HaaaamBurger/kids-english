@@ -47,6 +47,8 @@ export const LessonDraftSchema = z.object({
 
 export type LessonDraft = z.infer<typeof LessonDraftSchema>;
 
+export const MATERIAL_MAX_LENGTH = 6000;
+
 export const LessonDraftRequestSchema = z.object({
   kind: z.enum(["lesson", "homework"]),
   /** "book": a unit (and lesson 1.2…) of the group's book; "own": the teacher's own topic. */
@@ -58,15 +60,11 @@ export const LessonDraftRequestSchema = z.object({
   /** Words already in the unit or the form: the AI reuses them instead of inventing new ones. */
   words: z.array(z.string().max(120)).max(80),
   grammar: z.array(z.string().max(120)).max(6),
+  /** Anything the teacher pasted to be sorted into the form; empty when the AI should write the lesson itself. */
+  material: z.string().trim().max(MATERIAL_MAX_LENGTH),
 });
 
 export type LessonDraftRequest = z.infer<typeof LessonDraftRequestSchema>;
 
 /** Rough price of one draft, shown next to the button: Haiku 5.5 at $0.10 / $0.50 per million tokens. */
-export const DRAFT_PRICE_NOTE = "≈ 0,3 цента (близько 15 коп.) за один виклик";
-
-const INPUT_USD_PER_TOKEN = 0.1 / 1_000_000;
-const OUTPUT_USD_PER_TOKEN = 0.5 / 1_000_000;
-
-export const draftCostUsd = (usage: { input: number; output: number }) =>
-  usage.input * INPUT_USD_PER_TOKEN + usage.output * OUTPUT_USD_PER_TOKEN;
+export const DRAFT_PRICE_NOTE = "≈ 15 коп. за раз";

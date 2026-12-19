@@ -9,14 +9,16 @@ import type {
   TeacherState,
   UnitContent,
 } from "@/lib/teacher-store";
-import { groupLessonWords, termKey } from "@/lib/word-groups";
+import { termKey } from "@/lib/word-groups";
 import { parseLessonWords } from "@/lib/word-progress";
 
 /*
-  The group's dictionary: folders of words ("Unit 1", "Професії", "Транспорт") that live apart
+  The group's dictionary: folders of words ("Unit 1", "Christmas", "Транспорт") that live apart
   from the lessons. Until the teacher changes it, it is built on the fly from the book's units and
-  the lessons' topics; after the first change it is saved and only grows when she asks.
+  the lessons; after the first change it is saved and only grows when she asks.
   A word lives in one folder only, so moving a word never leaves a copy behind.
+  One lesson is one folder: a Christmas lesson's words all go to «Christmas», even when the lesson
+  sorts them into topics for its games (Tree & Home, Treats…). Those topics never become folders.
 */
 
 export type DictionaryDraft = Omit<GroupDictionary, "updatedAt">;
@@ -85,10 +87,13 @@ export const englishTopicTitle = (title: string) =>
 const unitFolderTitle = (title: string, content: UnitContent) =>
   content.topic.trim() || title;
 
+/** The folder a lesson's words came from, so «Підтягнути нові слова» finds it again. */
+const lessonSourceKey = (lessonId: string) => `${lessonId}:all`;
+
 /**
  * Every folder the book and the lessons offer, each word in the first folder that claims it.
- * Topics the teacher made in lessons claim their words first; the units keep the rest, then
- * lessons without topics. Shown units first, then the lesson topics, oldest lesson first.
+ * Each lesson claims its words first, all in one folder named after the lesson (lessons with the
+ * same name share it); the units keep the rest. Units first, then the lessons, oldest first.
  * Ids follow the source, so a dictionary that isn't saved yet keeps the same folders between renders.
  */
 export const folderCandidates = ({
@@ -136,15 +141,31 @@ export const folderCandidates = ({
     return [...counts.entries()].toSorted((a, b) => b[1] - a[1])[0]?.[0];
   };
 
-  const topicFolders = groupLessons.flatMap((lesson) =>
-    groupLessonWords(lesson).map((topic): DictionaryFolder => ({
-      id: `df-${lesson.id}:${topic.id}`,
-      title: englishTopicTitle(topic.title),
-      source: "lesson",
-      sourceKey: `${lesson.id}:${topic.id}`,
-      unitId: guessUnit(lesson),
-      words: claim(topic.words),
-    })),
+  const lessonFolders = groupLessons.reduce<DictionaryFolder[]>(
+    (folders, lesson) => {
+      const title = lessonFolderTitle(lesson.topic);
+      const words = claim(lessonAllWords(lesson));
+      const sameName = folders.find(
+        (folder) => termKey(folder.title) === termKey(title),
+      );
+      if (sameName) {
+        sameName.words.push(...words);
+        return folders;
+      }
+
+      return [
+        ...folders,
+        {
+          id: `df-${lesson.id}:all`,
+          title,
+          source: "lesson",
+          sourceKey: lessonSourceKey(lesson.id),
+          unitId: guessUnit(lesson),
+          words,
+        },
+      ];
+    },
+    [],
   );
 
   const unitFolders = bookUnits.flatMap((unit): DictionaryFolder[] => {
@@ -167,23 +188,12 @@ export const folderCandidates = ({
     ];
   });
 
-  const plainLessonFolders = groupLessons
-    .filter((lesson: Lesson) => (lesson.wordGroups ?? []).length === 0)
-    .map((lesson): DictionaryFolder => ({
-      id: `df-${lesson.id}:all`,
-      title: lesson.topic || "Lesson",
-      source: "lesson",
-      sourceKey: `${lesson.id}:all`,
-      unitId: guessUnit(lesson),
-      words: claim(parseLessonWords(lesson)),
-    }));
-
   // Sorted by the book: Get started, Unit 1, Unit 2…; folders of no unit go last.
   const unitOrder = (folder: DictionaryFolder) => {
     const index = bookUnits.findIndex((unit) => unit.id === folder.unitId);
     return index < 0 ? bookUnits.length : index;
   };
-  return [...unitFolders, ...topicFolders, ...plainLessonFolders]
+  return [...unitFolders, ...lessonFolders]
     .filter((folder) => folder.words.length > 0)
     .toSorted((a, b) => unitOrder(a) - unitOrder(b));
 };
@@ -236,7 +246,11 @@ export const groupDictionary = (
   group: Group,
 ): { dictionary: DictionaryDraft; saved: boolean } => {
   const stored = state.dictionaries[group.id];
-  if (stored) return { dictionary: stored, saved: true };
+  if (stored)
+    return {
+      dictionary: joinLessonTopicFolders(stored, state.lessons),
+      saved: true,
+    };
   return {
     dictionary: {
       folders: folderCandidates({ ...state, group }),
@@ -632,4 +646,124 @@ export const readDictionaryPick = (groupId: string): DictionaryPick | null => {
   } catch {
     return null;
   }
+};
+
+/** Every word a lesson teaches: its own words, then the key words of its songs, each once. */
+export const lessonAllWords = (
+  lesson: Pick<Lesson, "words" | "scenario">,
+): DictionaryWord[] => {
+  const songs = [lesson.scenario?.song, ...(lesson.scenario?.moreSongs ?? [])];
+  const songWords = songs.flatMap((song) =>
+    (song?.words ?? [])
+      .filter((word) => word.isKey || word.isSlang)
+      .map((word) => ({
+        term: word.term.trim(),
+        translation: word.translation.trim(),
+      })),
+  );
+  const seen = new Set<string>();
+  return [...parseLessonWords(lesson), ...songWords].filter((word) => {
+    const key = termKey(word.term);
+    if (!key || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
+/** The lesson's folder name in the dictionary: its topic without the emoji («Christmas 🎄» → «Christmas»). */
+export const lessonFolderTitle = (topic: string) =>
+  englishTopicTitle(
+    topic.replace(/\s*\p{Extended_Pictographic}.*$/u, "").trim() || "Lesson",
+  );
+
+/** The lesson of a folder that holds one topic of a lesson ("lessonId:treats"), from older dictionaries. */
+const topicFolderLessonId = (folder: DictionaryFolder) => {
+  if (folder.source !== "lesson" || !folder.sourceKey) return undefined;
+  const [lessonId, part] = folder.sourceKey.split(":");
+  return part && folder.sourceKey !== lessonSourceKey(lessonId)
+    ? lessonId
+    : undefined;
+};
+
+/** Puts one lesson's topic folders into its lesson folder, or turns them into that folder. */
+const joinOneLesson = (
+  dictionary: DictionaryDraft,
+  lessonId: string,
+  title: string,
+): DictionaryDraft => {
+  const parts = dictionary.folders.filter(
+    (folder) => topicFolderLessonId(folder) === lessonId,
+  );
+  const target =
+    dictionary.folders.find(
+      (folder) => folder.sourceKey === lessonSourceKey(lessonId),
+    ) ??
+    dictionary.folders.find(
+      (folder) =>
+        !topicFolderLessonId(folder) &&
+        termKey(folder.title) === termKey(title),
+    );
+  const keptId = (target ?? parts[0]).id;
+  const merged = mergeFolders(dictionary, [
+    keptId,
+    ...parts.map((folder) => folder.id).filter((id) => id !== keptId),
+  ]);
+
+  return {
+    ...merged,
+    folders: merged.folders.map((folder) =>
+      folder.id === keptId
+        ? {
+            ...folder,
+            title: target ? folder.title : title,
+            sourceKey:
+              folder.sourceKey === undefined || !target
+                ? lessonSourceKey(lessonId)
+                : folder.sourceKey,
+          }
+        : folder,
+    ),
+  };
+};
+
+/** Older dictionaries split a lesson's words into its topics; now a lesson's words live in one folder. */
+const joinLessonTopicFolders = (
+  dictionary: DictionaryDraft,
+  lessons: Lesson[],
+): DictionaryDraft => {
+  const lessonIds = new Set(
+    dictionary.folders.flatMap((folder) => topicFolderLessonId(folder) ?? []),
+  );
+
+  return [...lessonIds].reduce((joined, lessonId) => {
+    const lesson = lessons.find((item) => item.id === lessonId);
+    const firstPart = joined.folders.find(
+      (folder) => topicFolderLessonId(folder) === lessonId,
+    );
+    const title = lesson
+      ? lessonFolderTitle(lesson.topic)
+      : (firstPart?.title ?? "Lesson");
+    return joinOneLesson(joined, lessonId, title);
+  }, dictionary);
+};
+
+/**
+ * «Задати вчити» for a whole lesson: its words go into one folder named after the topic (the same folder again
+ * if it is already there) and the folder opens for the children.
+ */
+export const giveWordsToKids = (
+  dictionary: DictionaryDraft,
+  title: string,
+  words: DictionaryWord[],
+): DictionaryDraft => {
+  const existing = dictionary.folders.find(
+    (folder) => termKey(folder.title) === termKey(title),
+  );
+  const { dictionary: withWords, folderId } = existing
+    ? {
+        dictionary: moveWords(dictionary, words, existing.id),
+        folderId: existing.id,
+      }
+    : addFolder(dictionary, title, words);
+  return setFolderForKids(withWords, folderId, true);
 };

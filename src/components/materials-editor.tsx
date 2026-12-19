@@ -68,7 +68,7 @@ export const MaterialsEditor = ({ idPrefix, materials, onChange }: MaterialsEdit
             id={`${idPrefix}-title`}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
-            placeholder="Назва (необов’язково)"
+            placeholder="Назва"
             autoComplete="off"
           />
         </div>
@@ -108,8 +108,7 @@ export const MaterialsEditor = ({ idPrefix, materials, onChange }: MaterialsEdit
         </p>
       ) : (
         <p id={`${idPrefix}-hint`} className="text-sm text-ink-subtle">
-          Miro, YouTube, Google Диск і Документи, Canva, Wordwall, Quizlet або будь-яке посилання. Файли поки — через
-          посилання на Google Диск: завантаження файлів з’явиться разом із базою.
+          Miro, YouTube, Google Диск, Canva, Wordwall, Quizlet
         </p>
       )}
     </div>

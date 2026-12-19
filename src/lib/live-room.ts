@@ -40,9 +40,14 @@ export type LiveQuestion = {
   options: string[];
 };
 
-/** «Крокодил» from devices: one child (the actor) gets the word, the others guess. */
+/** How the chosen child gives the word away: shows it without words, or explains it in English («Еліас»). */
+export type LiveActingMode = "crocodile" | "alias";
+
+/** «Крокодил» or «Еліас» from devices: one child (the actor) gets the word, the others guess. */
 export type LiveCrocodile = {
   game: string;
+  /** None: «Крокодил» (older screens send none). */
+  mode?: LiveActingMode;
   round: number;
   total: number;
   actorId: string;
@@ -100,6 +105,7 @@ const isCrocodile = (value: unknown): value is LiveCrocodile => {
   const crocodile = value as Record<string, unknown>;
   return (
     isText(crocodile.game) &&
+    (crocodile.mode === undefined || crocodile.mode === "crocodile" || crocodile.mode === "alias") &&
     typeof crocodile.round === "number" &&
     typeof crocodile.total === "number" &&
     isText(crocodile.actorId) &&

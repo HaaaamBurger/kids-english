@@ -13,13 +13,13 @@ const word = (term: string, translation: string, extra: Partial<SongWord> = {}):
 });
 
 /**
- * «Last Christmas» (Wham!): the class listens to the official video and takes apart the first verse and the chorus.
- * The lyrics aren't copied here: the teacher pastes them in «Редагувати» → «Пісня» if she wants them on the screen.
+ * «Last Christmas» (Wham!): a lyric video, so the words are on the screen while it plays. The official clips refuse to
+ * play outside YouTube; this upload plays right on the slide (checked December 2026), and the slide offers YouTube if
+ * it stops. The lyrics aren't copied here: the teacher can paste them in «Редагувати» → «Пісня».
  */
 const LAST_CHRISTMAS: LessonSong = {
   title: "Last Christmas",
-  url: "https://www.youtube.com/watch?v=E8gmARGvPlI",
-  opensOnYouTube: true,
+  url: "https://www.youtube.com/watch?v=T8yRhg-y7Is",
   lyrics: "",
   words: [
     word("last Christmas", "минулого Різдва", { isKey: true }),
@@ -38,14 +38,13 @@ const LAST_CHRISTMAS: LessonSong = {
 const key = (term: string, translation: string): SongWord => word(term, translation, { isKey: true });
 
 /**
- * Two songs the class listens to on YouTube (official lyric videos, so the words are on the screen). Their lyrics
- * aren't copied here: only the key words to take apart before or after listening.
+ * Two more songs with their words on the screen. «Carol of the Bells» plays on the slide; the official «Somewhere in My
+ * Memory» video refuses to play outside YouTube, so it opens there. Only the key words are here, not the lyrics.
  */
 const LISTENING_SONGS: LessonSong[] = [
   {
     title: "Carol of the Bells",
-    url: "https://www.youtube.com/watch?v=6EFgBxkA8YA",
-    opensOnYouTube: true,
+    url: "https://www.youtube.com/watch?v=0hsP8M2W8ss",
     lyrics: "",
     words: [
       key("bells", "дзвіночки"),
@@ -171,7 +170,21 @@ export const christmasLessonContent = (groupId: string): NewLesson => ({
         "Who do you celebrate Christmas with?",
       ],
       dialogue: {
-        situation: "Ви на різдвяному ярмарку. Анна шукає подарунок для мами, Том продає прикраси.",
+        situation: "Різдвяний ярмарок. Один із вас продає прикраси, інший шукає подарунок для мами.",
+        roles: [
+          { title: "Продавець 🎄", task: "Привітайся, запропонуй дві речі, назви ціну, подякуй." },
+          { title: "Покупець 🎁", task: "Скажи, кому шукаєш подарунок, обери річ, спитай ціну, заплати." },
+        ],
+        phrases: [
+          "Merry Christmas! Can I help you?",
+          "I want a present for my…",
+          "Would you like a … or a …?",
+          "Can I have the …, please?",
+          "How much is it?",
+          "It's … pounds.",
+          "Here you are.",
+          "Thank you! Merry Christmas!",
+        ],
         lines: [
           { speaker: "Tom", text: "Hello! Merry Christmas! Can I help you?" },
           { speaker: "Anna", text: "Hi! I want a present for my mum." },

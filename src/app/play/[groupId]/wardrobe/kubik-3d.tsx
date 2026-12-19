@@ -21,17 +21,55 @@ const TILT_DEG = -14;
 const DRAG_DEG_PER_PX = 0.6;
 const GROUND_PX = 64;
 
-const OUTLINE = "inset 0 0 0 2px color-mix(in srgb, var(--color-ink) 22%, transparent)";
+const OUTLINE =
+  "inset 0 0 0 2px color-mix(in srgb, var(--color-ink) 22%, transparent)";
 
-type FaceSpec = { width: number; height: number; transform: string; light: number; isFront?: boolean };
+type FaceSpec = {
+  width: number;
+  height: number;
+  transform: string;
+  light: number;
+  isFront?: boolean;
+};
 
 const facesFor = ([w, h, d]: Vec3): FaceSpec[] => [
-  { width: w, height: h, transform: `translateZ(${d / 2}px)`, light: 1, isFront: true },
-  { width: w, height: h, transform: `rotateY(180deg) translateZ(${d / 2}px)`, light: 0.72 },
-  { width: d, height: h, transform: `rotateY(90deg) translateZ(${w / 2}px)`, light: 0.86 },
-  { width: d, height: h, transform: `rotateY(-90deg) translateZ(${w / 2}px)`, light: 0.86 },
-  { width: w, height: d, transform: `rotateX(90deg) translateZ(${h / 2}px)`, light: 1.12 },
-  { width: w, height: d, transform: `rotateX(-90deg) translateZ(${h / 2}px)`, light: 0.6 },
+  {
+    width: w,
+    height: h,
+    transform: `translateZ(${d / 2}px)`,
+    light: 1,
+    isFront: true,
+  },
+  {
+    width: w,
+    height: h,
+    transform: `rotateY(180deg) translateZ(${d / 2}px)`,
+    light: 0.72,
+  },
+  {
+    width: d,
+    height: h,
+    transform: `rotateY(90deg) translateZ(${w / 2}px)`,
+    light: 0.86,
+  },
+  {
+    width: d,
+    height: h,
+    transform: `rotateY(-90deg) translateZ(${w / 2}px)`,
+    light: 0.86,
+  },
+  {
+    width: w,
+    height: d,
+    transform: `rotateX(90deg) translateZ(${h / 2}px)`,
+    light: 1.12,
+  },
+  {
+    width: w,
+    height: d,
+    transform: `rotateX(-90deg) translateZ(${h / 2}px)`,
+    light: 0.6,
+  },
 ];
 
 const scaled = ([w, h, d]: Vec3): Vec3 => [w * U, h * U, d * U];
@@ -46,7 +84,10 @@ const Box = ({ size, at, background, isShiny = false }: BoxProps) => {
   const [x, y, z] = toScreen(at);
 
   return (
-    <div className={styles.box} style={{ transform: `translate3d(${x}px, ${y}px, ${z}px)` }}>
+    <div
+      className={styles.box}
+      style={{ transform: `translate3d(${x}px, ${y}px, ${z}px)` }}
+    >
       {facesFor(scaled(size)).map((face) => (
         <div
           key={face.transform}
@@ -77,9 +118,16 @@ const WINTER_KUBIK = kubikBlocks({ winter: true });
 
 /** The same winter Kubik who waits on the island. A helmet replaces his Santa hat. */
 const KubikBody = ({ hasHelmet }: { hasHelmet: boolean }) =>
-  WINTER_KUBIK.filter((block) => !(hasHelmet && block.part === "hat")).map((block) => (
-    <Box key={`${block.at.join()}-${block.size.join()}`} size={block.size} at={block.at} background={block.color} />
-  ));
+  WINTER_KUBIK.filter((block) => !(hasHelmet && block.part === "hat")).map(
+    (block) => (
+      <Box
+        key={`${block.at.join()}-${block.size.join()}`}
+        size={block.size}
+        at={block.at}
+        background={block.color}
+      />
+    ),
+  );
 
 const LEG_X = 0.22;
 const ARM_X = 0.66;
@@ -130,7 +178,9 @@ const Tool = ({ item }: { item: GearItem & { slot: "pickaxe" | "sword" } }) => {
   return (
     <div
       className={styles.part}
-      style={{ transform: `translate3d(${x}px, ${y}px, ${z}px) rotateZ(${turnDeg}deg)` }}
+      style={{
+        transform: `translate3d(${x}px, ${y}px, ${z}px) rotateZ(${turnDeg}deg)`,
+      }}
     >
       {TOOL_LAYERS.map((layer) => (
         <div
@@ -142,7 +192,8 @@ const Tool = ({ item }: { item: GearItem & { slot: "pickaxe" | "sword" } }) => {
             width: side,
             height: side,
             transform: `translateZ(${layer}px)`,
-            filter: layer === TOOL_LAYERS.at(-1) ? undefined : "brightness(0.7)",
+            filter:
+              layer === TOOL_LAYERS.at(-1) ? undefined : "brightness(0.7)",
           }}
         >
           <PixelSticker sticker={gearSticker(item)} className="size-full" />
@@ -152,7 +203,9 @@ const Tool = ({ item }: { item: GearItem & { slot: "pickaxe" | "sword" } }) => {
   );
 };
 
-const isTool = (item: GearItem): item is GearItem & { slot: "pickaxe" | "sword" } =>
+const isTool = (
+  item: GearItem,
+): item is GearItem & { slot: "pickaxe" | "sword" } =>
   item.slot === "pickaxe" || item.slot === "sword";
 
 const WornItem = ({ item }: { item: GearItem }) => {
@@ -173,7 +226,11 @@ const WornItem = ({ item }: { item: GearItem }) => {
   );
 };
 
-export type GearBurst = { key: number; slot: GearSlot; material: GearMaterial | null };
+export type GearBurst = {
+  key: number;
+  slot: GearSlot;
+  material: GearMaterial | null;
+};
 
 const BURST_HEIGHT: Record<GearSlot, number> = {
   helmet: 2.4,
@@ -219,7 +276,8 @@ const Burst = ({ burst }: { burst: GearBurst }) => {
               {
                 "--dx": `${dx}px`,
                 "--dy": `${dy}px`,
-                background: index % 3 === 2 ? "var(--color-lime-500)" : shades[index % 2],
+                background:
+                  index % 3 === 2 ? "var(--color-lime-500)" : shades[index % 2],
                 animationDelay: `${(index % 3) * 40}ms`,
               } as CSSProperties
             }
@@ -238,10 +296,18 @@ type Kubik3DProps = {
 };
 
 /** Kubik as a block figure the child can turn. Decorative: the outfit is listed in text next to it. */
-export const Kubik3D = ({ outfit, angle, onAngleChange, burst, className }: Kubik3DProps) => {
+export const Kubik3D = ({
+  outfit,
+  angle,
+  onAngleChange,
+  burst,
+  className,
+}: Kubik3DProps) => {
   const drag = useRef<{ startX: number; startAngle: number } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
-  const worn = Object.values(outfit).flatMap((id) => findGearItem(id ?? "") ?? []);
+  const worn = Object.values(outfit).flatMap(
+    (id) => findGearItem(id ?? "") ?? [],
+  );
 
   const startDrag = (event: PointerEvent<HTMLDivElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -251,7 +317,10 @@ export const Kubik3D = ({ outfit, angle, onAngleChange, burst, className }: Kubi
 
   const moveDrag = (event: PointerEvent<HTMLDivElement>) => {
     if (!drag.current) return;
-    onAngleChange(drag.current.startAngle + (event.clientX - drag.current.startX) * DRAG_DEG_PER_PX);
+    onAngleChange(
+      drag.current.startAngle +
+        (event.clientX - drag.current.startX) * DRAG_DEG_PER_PX,
+    );
   };
 
   const endDrag = () => {
@@ -279,7 +348,13 @@ export const Kubik3D = ({ outfit, angle, onAngleChange, burst, className }: Kubi
         >
           <KubikBody hasHelmet={Boolean(outfit.helmet)} />
           {worn.map((item) => (
-            <div key={item.id} className={cn(styles.part, burst?.slot === item.slot && styles.dropIn)}>
+            <div
+              key={item.id}
+              className={cn(
+                styles.part,
+                burst?.slot === item.slot && styles.dropIn,
+              )}
+            >
               <WornItem item={item} />
             </div>
           ))}

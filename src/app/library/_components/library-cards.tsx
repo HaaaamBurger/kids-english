@@ -15,7 +15,8 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { PageImage } from "@/components/worksheet-sheet";
 import { cn } from "@/lib/cn";
 import type { GrammarTemplate } from "@/lib/catalog/grammar-templates";
-import { addFolder, groupDictionary } from "@/lib/group-dictionary";
+import { addFolder, giveWordsToKids, groupDictionary, lessonFolderTitle } from "@/lib/group-dictionary";
+import { ALL_LESSON_WORDS_TITLE } from "./library-items";
 import { plural } from "@/lib/plural";
 import {
   saveDictionary,
@@ -110,9 +111,17 @@ export const WordSetCard = ({
   const addToGroup = () => {
     if (!group) return;
     const { dictionary } = groupDictionary(state, group);
-    const result = addFolder(dictionary, `${lessonTitle.replace(/\s*\p{Extended_Pictographic}.*/u, "")}: ${title}`, words);
-    saveDictionary(group.id, result.dictionary);
-    onMessage(`Слова додано в словник групи «${group.name}»`);
+    const lessonName = lessonFolderTitle(lessonTitle);
+    const updated =
+      title === ALL_LESSON_WORDS_TITLE
+        ? giveWordsToKids(dictionary, lessonName, words)
+        : addFolder(dictionary, `${lessonName}: ${title}`, words).dictionary;
+    saveDictionary(group.id, updated);
+    onMessage(
+      title === ALL_LESSON_WORDS_TITLE
+        ? `«${lessonName}» задано вчити: діти групи «${group.name}» бачать ці слова в «Мій словник»`
+        : `Слова додано в словник групи «${group.name}»`,
+    );
   };
 
   return (

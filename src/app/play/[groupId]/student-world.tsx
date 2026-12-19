@@ -22,7 +22,8 @@ import {
 } from "@/components/world-map-3d";
 import { cn } from "@/lib/cn";
 import { daysUntil, formatDueDate, relativeDue } from "@/lib/due-date";
-import { cardDropsForStudent } from "@/lib/gear-cards";
+import { absencesOf, chestInputsFor, weekChestsFor } from "@/lib/chests";
+import { isExcused } from "@/lib/attendance";
 import { canStillEarnLegendary, fastHomeworkUntil } from "@/lib/legendaries";
 import { markLegendariesSeen, readSeenLegendaries } from "@/lib/legendary-seen";
 import { speakEnglish } from "@/lib/speak";
@@ -53,7 +54,7 @@ import {
 } from "../_ui";
 import { WorldLoader } from "../world-loader";
 import { SantaHat } from "../santa-hat";
-import { NewCardsPopup } from "./wardrobe/new-cards-popup";
+import { ChestPopup } from "./wardrobe/chest-popup";
 
 /** Tasks older than a week drop off the map. */
 const RECENT_DAYS = -7;
@@ -128,6 +129,16 @@ export const StudentWorld = () => {
         daysUntil(taskDay(lesson)) >= RECENT_DAYS,
     )
     .toSorted((a, b) => taskDay(a).localeCompare(taskDay(b)));
+  const absences = absencesOf(student.id, feedback);
+  const toCatchUp = lessons.filter((lesson) => {
+    const absence = absences.get(lesson.id);
+    return (
+      lesson.groupId === group.id &&
+      absence &&
+      isExcused(absence) &&
+      !completionFor(lesson.id)
+    );
+  });
   const firstOpen = tasks.findIndex((lesson) => !completionFor(lesson.id));
   const nextTask = firstOpen >= 0 ? tasks[firstOpen] : undefined;
   // Keep the next task on the map even when there are more tasks than islands.
@@ -233,7 +244,7 @@ export const StudentWorld = () => {
             className={cn(GAME_BUTTON_WHITE, "h-[72px] px-4 text-lg")}
           >
             <KubikPixel mood="happy" className="size-10" />
-            Мій Кубик
+            Персонаж
           </Link>
           <button
             type="button"
@@ -286,6 +297,11 @@ export const StudentWorld = () => {
             Грати: {nextTask.topic}
           </Link>
         )}
+        <CatchUpNote
+          groupId={group.id}
+          lessons={toCatchUp}
+          nextTaskId={nextTask?.id}
+        />
         {goals.length > 0 && (
           <div>
             <h2 className="mb-2 font-display text-lg font-bold text-ink">
@@ -335,12 +351,50 @@ export const StudentWorld = () => {
         )}
         feedback={feedback}
       />
-      <NewCardsPopup
+      <ChestPopup
         groupId={group.id}
         studentId={student.id}
-        drops={cardDropsForStudent(student.id, completions)}
+        weeks={weekChestsFor(
+          chestInputsFor(
+            { completions, feedback, lessons },
+            student,
+            new Date(),
+          ),
+        )}
       />
     </main>
+  );
+};
+
+type CatchUpNoteProps = {
+  groupId: string;
+  lessons: Lesson[];
+  /** The big «Грати» button already leads there, so no second button for it. */
+  nextTaskId?: string;
+};
+
+/** Lessons missed for a good reason: playing them at home still counts towards the week's chest. */
+const CatchUpNote = ({ groupId, lessons, nextTaskId }: CatchUpNoteProps) => {
+  const [first] = lessons;
+  if (!first) return null;
+
+  return (
+    <div className="flex flex-col gap-2 rounded-[18px] bg-sky-100 p-3">
+      <p className="text-base font-bold text-ink">
+        Ти пропустив(ла) урок «{first.topic}». Наздожени його вдома — і бали
+        підуть у скриню тижня! 💪
+        {lessons.length > 1 && ` Ще пропущено: ${lessons.length - 1}.`}
+      </p>
+      {first.id !== nextTaskId && (
+        <Link
+          href={`/play/${groupId}/lesson/${first.id}`}
+          className={cn(GAME_BUTTON_LIME, "py-2.5 text-lg")}
+        >
+          <Play aria-hidden="true" className="size-5 fill-current" />
+          Наздогнати: {first.topic}
+        </Link>
+      )}
+    </div>
   );
 };
 

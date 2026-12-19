@@ -73,9 +73,6 @@ const withWordSlides = (lesson: Lesson, stages: ScenarioStageId[]): SlideStep[] 
   return [...stages.slice(0, at), "words", ...stages.slice(at)];
 };
 
-/** Long screens that don't fit a 16:9 card: they take the whole screen, without the frame. */
-const OPEN_STAGES: SlideStep[] = ["song", "explain", "games", "speaking", "exit", "review"];
-
 /** The warm-up cards repeat the word slides, so the class screen keeps only a warm-up song link. */
 const withoutWarmupCards = (lesson: Lesson, stages: ScenarioStageId[]): ScenarioStageId[] =>
   lesson.scenario?.warmup?.link ? stages : stages.filter((id) => id !== "warmup");
@@ -202,16 +199,16 @@ export const ScenarioPresenter = ({ lesson, stages: scenarioStages, classPlayers
 
   if (onCover) {
     return (
-      <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme}>
+      <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme} scene="cover">
         <CoverSlide lesson={lesson} />
         {!isPreview && <SlideEditor lesson={lesson} />}
       </LessonBoardShell>
     );
   }
 
-  // Games play on the same festive slide as the rest of the lesson, so the class screen keeps one look.
+  // Every stage, games included, plays on the same festive card, so the class screen keeps one look and size.
   return (
-    <LessonBoardShell exit={exit} toolbar={toolbar} decorated={stage === "explain"} framed={!OPEN_STAGES.includes(stage)} openLook={stage === "games" ? "stamp" : "panel"} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme}>
+    <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme} scene={stage ?? "cover"}>
       {screen}
       {!isPreview && <SlideEditor lesson={lesson} />}
     </LessonBoardShell>
@@ -257,23 +254,21 @@ const StageScreen = ({ stage, lesson, classPlayers, exit, cameBack = false }: St
 /** «Ваше ДЗ»: each child's card with what went well and their mistakes, the wrong bit crossed out and the fix beside. */
 const ReviewStage = ({ reviews }: { reviews: HomeworkReview[] }) => (
   <StageFrame stage="review" ribbon="Your homework">
-    <div className="grid gap-8 lg:grid-cols-2">
+    <div className="grid gap-6 grid-cols-2">
       {reviews.map((review) => (
-        <SlideCard key={review.student} label={review.student} emoji="📝" className="px-7 pb-7">
-          <div className="flex flex-col gap-4 pr-14">
+        <SlideCard key={review.student} label={review.student} emoji="📝" className="px-6 pb-6">
+          <div className="flex flex-col gap-3 pr-12">
             {review.praise && (
-              <p className="rounded-[16px] bg-mint-100 px-4 py-2 text-xl font-semibold text-mint-700">{review.praise}</p>
+              <p className="rounded-[16px] bg-mint-100 px-4 py-1.5 text-lg font-semibold text-mint-700">{review.praise}</p>
             )}
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-2">
               {review.mistakes.map((mistake) => (
-                <li key={mistake.wrong} className="flex flex-col gap-0.5">
-                  <p lang="en" className="flex flex-wrap items-baseline gap-x-3 text-2xl">
-                    <s className="text-ink-danger decoration-ink-danger decoration-wavy decoration-2">{mistake.wrong}</s>
-                    <span aria-hidden="true" className="text-ink-muted">→</span>
-                    <span className="sr-only">правильно:</span>
-                    <strong className="text-ink-success">{mistake.right}</strong>
-                  </p>
-                  {mistake.note && <p className="text-lg text-ink-muted">{mistake.note}</p>}
+                <li key={mistake.wrong} className="flex flex-wrap items-baseline gap-x-3 text-xl">
+                  <s lang="en" className="text-ink-danger decoration-ink-danger decoration-wavy decoration-2">{mistake.wrong}</s>
+                  <span aria-hidden="true" className="text-ink-muted">→</span>
+                  <span className="sr-only">правильно:</span>
+                  <strong lang="en" className="text-ink-success">{mistake.right}</strong>
+                  {mistake.note && <span className="text-base text-ink-muted">· {mistake.note}</span>}
                 </li>
               ))}
             </ul>
@@ -284,7 +279,7 @@ const ReviewStage = ({ reviews }: { reviews: HomeworkReview[] }) => (
   </StageFrame>
 );
 
-/** A stage on the white slide: its name small on top, an English ribbon if it has one, then the content. */
+/** A stage on the slide: an English ribbon if it has one, then the content. */
 const StageFrame = ({
   stage,
   aside,
@@ -298,13 +293,12 @@ const StageFrame = ({
   ribbon?: string;
   children: ReactNode;
 }) => (
-  <section aria-labelledby="stage-title" className="flex min-h-[460px] flex-col gap-6">
-    <div className="flex flex-wrap items-center gap-3">
-      <h1 id="stage-title" className="text-lg font-bold tracking-wide text-ink-muted uppercase">
-        {stageOf(stage).title}
-      </h1>
-      {aside && <div className="ml-auto">{aside}</div>}
-    </div>
+  <section aria-labelledby="stage-title" className="relative flex flex-1 flex-col gap-6">
+    {/* The slide numbers already say which stage this is, so its name is only for screen readers. */}
+    <h1 id="stage-title" className="sr-only">
+      {stageOf(stage).title}
+    </h1>
+    {aside && <div className="absolute top-0 right-0 z-10">{aside}</div>}
     {ribbon && <SlideRibbon title={ribbon} lang="en" />}
     {children}
   </section>
@@ -384,8 +378,9 @@ const SongStage = ({ lesson }: { lesson: Lesson }) => {
   const song = songs[songIndex] ?? songs[0];
   if (!song) return null;
 
+  // With several songs their tabs are the slide's title: a ribbon would repeat the chosen one.
   return (
-    <StageFrame stage="song" ribbon={song.title || "Let's sing!"}>
+    <StageFrame stage="song" ribbon={songs.length > 1 ? undefined : song.title || "Let's sing!"}>
       {songs.length > 1 && (
         <div role="group" aria-label="Пісні уроку" className="flex flex-wrap justify-center gap-3">
           {songs.map((item, itemIndex) => (
@@ -394,7 +389,7 @@ const SongStage = ({ lesson }: { lesson: Lesson }) => {
               type="button"
               onClick={() => setSongIndex(itemIndex)}
               aria-pressed={itemIndex === songIndex}
-              className={`inline-flex items-center gap-2 rounded-[16px] px-5 py-2 text-lg font-bold shadow-[0_4px_0_rgb(36_27_51/0.16)] transition-transform not-aria-pressed:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus active:translate-y-0.5 aria-pressed:rotate-0 aria-pressed:bg-brand-600 aria-pressed:text-white aria-pressed:shadow-[0_4px_0_var(--color-brand-900)] ${PART_TAG_TONES[itemIndex % PART_TAG_TONES.length]}`}
+              className={`inline-flex items-center gap-2 rounded-[16px] px-6 py-2.5 font-display text-2xl font-bold shadow-[0_4px_0_rgb(36_27_51/0.16)] transition-transform not-aria-pressed:hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus active:translate-y-0.5 aria-pressed:rotate-0 aria-pressed:bg-brand-600 aria-pressed:text-white aria-pressed:shadow-[0_4px_0_var(--color-brand-900)] ${PART_TAG_TONES[itemIndex % PART_TAG_TONES.length]}`}
             >
               <span aria-hidden="true">🎵</span>
               <span lang="en">{item.title || `Пісня ${itemIndex + 1}`}</span>
@@ -427,14 +422,14 @@ const ExplainStage = ({ lesson }: { lesson: Lesson }) => {
   const card = cards[Number(viewId.replace("grammar-", ""))];
 
   const switcher = views.length > 1 && (
-    <div role="group" aria-label="Що показуємо" className="flex flex-wrap gap-2">
+    <div role="group" aria-label="Що показуємо" className="flex flex-col items-end gap-1.5">
       {views.map((view) => (
         <button
           key={view.id}
           type="button"
           onClick={() => setViewId(view.id)}
           aria-pressed={view.id === viewId}
-          className="inline-flex items-center gap-2 rounded-full border-2 border-line-strong bg-surface-card px-4 py-1.5 font-bold text-ink transition-transform not-aria-pressed:hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97] aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
+          className="inline-flex items-center gap-2 rounded-full border-2 border-line-strong bg-surface-card px-3 py-1 text-sm font-bold text-ink transition-transform not-aria-pressed:hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus active:scale-[0.97] aria-pressed:border-brand-600 aria-pressed:bg-brand-600 aria-pressed:text-white"
         >
           {view.label}
         </button>
@@ -600,8 +595,8 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
           hint: "💡 Коротко про правило",
           sticker: STICKER_BOOK,
           content: (
-            <div className="flex flex-col gap-7">
-              <div className="flex flex-col gap-3 rounded-[24px] bg-surface-card px-9 py-7 shadow-[0_5px_0_rgb(0_0_0/0.14)]">
+            <div className="flex items-start gap-7">
+              <div className="flex flex-1 flex-col gap-3 rounded-[24px] bg-surface-card px-8 py-6 shadow-[0_5px_0_rgb(0_0_0/0.14)]">
                 {rule.main.map((sentence) => (
                   <p key={sentence} className="font-display text-3xl leading-snug font-bold text-balance text-ink">
                     <MarkKeyWords text={sentence} />
@@ -620,7 +615,7 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
           hint: "🧭 Коли кажемо саме так",
           sticker: STICKER_COMPASS,
           content: (
-            <ul className="grid gap-4 md:grid-cols-2">
+            <ul className="grid gap-4 grid-cols-2">
               {uses.map((use, useIndex) => (
                 <li
                   key={useIndex}
@@ -695,11 +690,11 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
           hint: "🔊 Послухай і повтори",
           sticker: LESSON_STICKERS.speech,
           content: (
-            <ol className="flex flex-col gap-3">
+            <ol className={cn("grid gap-3", block.examples.length > 3 && "grid-cols-2")}>
               {block.examples.map((example, exampleIndex) => (
                 <li
                   key={`${example}-${exampleIndex}`}
-                  className="flex items-center gap-5 rounded-[22px] bg-surface-card px-6 py-4 text-2xl text-ink shadow-[0_5px_0_rgb(0_0_0/0.14)]"
+                  className="flex items-center gap-4 rounded-[22px] bg-surface-card px-5 py-3 text-2xl text-ink shadow-[0_5px_0_rgb(0_0_0/0.14)]"
                 >
                   <span
                     aria-hidden="true"
@@ -726,12 +721,10 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
   useSlideKeys(partIndex, parts.length - 1, setPartIndex);
 
   const part = parts[partIndex] ?? parts[0];
-  const nextPart = parts[partIndex + 1];
-  const previousPart = parts[partIndex - 1];
   const partNumber = part ? parts.indexOf(part) + 1 : 0;
 
   return (
-    <div className="flex flex-col gap-9">
+    <div className="flex flex-col gap-5">
       <SlideRibbon title={block.title} lang="en" />
       {parts.length > 1 && (
         <div role="group" aria-label="Частини пояснення" className="flex flex-wrap justify-center gap-x-3 gap-y-3">
@@ -767,26 +760,9 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
               </>
             }
           >
-            <p className="pr-24 text-xl font-semibold text-ink-muted">{hintText(part.hint)}</p>
             {part.content}
           </SlideCard>
         </section>
-      )}
-      {parts.length > 1 && (
-        <div className="flex justify-end gap-3">
-          {previousPart && (
-            <button type="button" onClick={() => setPartIndex(partIndex - 1)} className={BOARD_BUTTON_QUIET}>
-              <ArrowLeft aria-hidden="true" className="size-5" strokeWidth={2.5} />
-              {previousPart.label}
-            </button>
-          )}
-          {nextPart && (
-            <button type="button" onClick={() => setPartIndex(partIndex + 1)} className={BOARD_BUTTON_PRIMARY}>
-              Далі: {nextPart.label}
-              <ArrowRight aria-hidden="true" className="size-5" strokeWidth={2.5} />
-            </button>
-          )}
-        </div>
       )}
     </div>
   );
@@ -794,7 +770,6 @@ const GrammarBoard = ({ block }: { block: GrammarBlock }) => {
 
 /** A part's hint starts with its emoji: «💡 Коротко про правило». */
 const hintEmoji = (hint: string) => hint.split(" ")[0] ?? "";
-const hintText = (hint: string) => hint.split(" ").slice(1).join(" ");
 
 /** The little words that change between +, − and ?: helpers like am / is / are, do / does and not. */
 const KEY_WORD = /\b(am|is|are|was|were|do|does|did|don't|doesn't|didn't|isn't|aren't|wasn't|weren't|not|will|won't|can|can't|have|has|haven't|hasn't)\b|'m\b|'s\b|'re\b/gi;
@@ -986,7 +961,7 @@ const SpeakingStage = ({
   classPlayers: BoardPlayer[];
 }) => {
   const questions = speaking?.questions ?? [];
-  const dialogue = speaking?.dialogue?.lines.length ? speaking.dialogue : undefined;
+  const dialogue = speaking?.dialogue?.lines.length || speaking?.dialogue?.roles?.length ? speaking.dialogue : undefined;
   const [part, setPart] = useState<SpeakingPart>(questions.length > 0 ? "questions" : "dialogue");
   const hasBoth = questions.length > 0 && dialogue !== undefined;
 
@@ -1019,7 +994,7 @@ const SpeakingStage = ({
         </div>
       )}
       {part === "dialogue" && dialogue ? (
-        <DialogueBoard key="dialogue" dialogue={dialogue} />
+        <DialogueBoard key="dialogue" dialogue={dialogue} classPlayers={classPlayers} />
       ) : (
         <SpeakingQuestions
           questions={questions}

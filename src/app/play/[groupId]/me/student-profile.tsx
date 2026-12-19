@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Pencil, Play, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pencil, Play, X } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { GroupAvatar } from "@/components/group-avatar";
+import { KubikPixel } from "@/components/kubik-pixel";
 import { LegendaryCollectionSection } from "@/components/legendary-card";
 import { PixelSticker } from "@/components/pixel-sticker";
 import { WorldBackdrop } from "@/components/world-backdrop";
@@ -43,7 +44,7 @@ import {
   OTHER_FOLDER_ID,
   type KidFolder,
 } from "@/lib/kid-dictionary";
-import { GAME_BUTTON_PRIMARY, GAME_BUTTON_WHITE, GAME_PANEL } from "../../_ui";
+import { GAME_BUTTON_LIME, GAME_BUTTON_PRIMARY, GAME_BUTTON_WHITE, GAME_PANEL } from "../../_ui";
 
 /** The homework to do next: not passed yet, still on time, the closest deadline first. */
 const nextHomeworkFor = (
@@ -172,6 +173,13 @@ export const StudentProfile = () => {
               <Pencil aria-hidden="true" className="size-4" strokeWidth={2.5} />
               Змінити героя
             </button>
+            <Link
+              href={`/play/${student.groupId}/wardrobe`}
+              className={cn(GAME_BUTTON_LIME, "px-5 py-2.5 text-base")}
+            >
+              <KubikPixel mood="happy" className="size-6" />
+              Персонаж
+            </Link>
           </section>
 
           <ul className="grid grid-cols-3 gap-3">
@@ -592,6 +600,21 @@ const HeroDialog = ({ dialogRef, student }: HeroDialogProps) => {
             ))}
           </div>
         </fieldset>
+        <Link
+          href={`/play/${student.groupId}/wardrobe`}
+          className="flex items-center gap-4 rounded-[22px] border-[3px] border-b-8 border-lime-700/40 bg-lime-100 p-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:shadow-focus"
+        >
+          <KubikPixel mood="happy" className="size-14 shrink-0" />
+          <span className="flex-1">
+            <span className="block font-display text-xl font-bold text-ink">
+              Персонаж ⚔️
+            </span>
+            <span className="block text-ink-muted">
+              Вдягай обладунки з сундука: що кращі речі, то більші атака й броня для бою з босом.
+            </span>
+          </span>
+          <ChevronRight aria-hidden="true" className="size-6 text-ink" strokeWidth={2.5} />
+        </Link>
         <button
           type="submit"
           className={cn(GAME_BUTTON_PRIMARY, "self-center px-10 py-4 text-xl")}

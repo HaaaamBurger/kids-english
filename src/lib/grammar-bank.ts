@@ -4,6 +4,10 @@
   9–10 year olds, not taken from any textbook. Ids match the grammar templates.
 */
 
+import { SENTENCE_PACKS } from "./catalog/grammar-more-sentences";
+import { VERB_PACKS } from "./catalog/grammar-more-verbs";
+import type { GrammarPack } from "./catalog/grammar-pack";
+
 /** "She ___ a book now." with the right form first, then wrong ones. */
 export type ChooseItem = { sentence: string; answer: string; wrong: string[] };
 /** The wrong word's position (by spaces) and what it should be. */
@@ -31,8 +35,28 @@ const m = (sentence: string, wrongIndex: number, fix: string): MistakeItem => ({
   fix,
 });
 
-// Order matters: the more specific topic must come before the one it contains.
-export const GRAMMAR_TOPICS: GrammarTopic[] = [
+const bareWord = (word: string) => word.replace(/[.,!?]+$/, "");
+
+const toTopic = (pack: GrammarPack): GrammarTopic => ({
+  id: pack.id,
+  title: pack.title,
+  match: pack.match,
+  choose: pack.choose.map(([sentence, answer, ...wrong]) =>
+    c(sentence, answer, ...wrong),
+  ),
+  order: pack.order,
+  mistakes: pack.mistakes.map(([sentence, wrong, fix]) =>
+    m(
+      sentence,
+      sentence.split(" ").findIndex((word) => bareWord(word) === wrong),
+      fix,
+    ),
+  ),
+});
+
+const MORE_PACKS = [...VERB_PACKS, ...SENTENCE_PACKS];
+
+const BASE_TOPICS: GrammarTopic[] = [
   {
     id: "simple-vs-continuous",
     title: "Present Simple vs Present Continuous",
@@ -279,7 +303,7 @@ export const GRAMMAR_TOPICS: GrammarTopic[] = [
     mistakes: [
       m("She cans dance.", 1, "can"),
       m("He can plays football.", 2, "play"),
-      m("Do you can cook?", 0, "Can"),
+      m("I can swam very fast.", 2, "swim"),
       m("I can drawing horses.", 2, "draw"),
     ],
   },
@@ -307,7 +331,7 @@ export const GRAMMAR_TOPICS: GrammarTopic[] = [
       "The blue box is the smallest.",
     ],
     mistakes: [
-      m("A car is more fast than a bike.", 3, "faster"),
+      m("A car is fast than a bike.", 3, "faster"),
       m("She is the taller girl in class.", 3, "tallest"),
       m("Today is gooder than yesterday.", 2, "better"),
       m("My room is biger than yours.", 3, "bigger"),
@@ -393,6 +417,48 @@ export const GRAMMAR_TOPICS: GrammarTopic[] = [
       m("The shop is between the bank to the café.", 6, "and"),
     ],
   },
+  {
+    id: "prefixes",
+    title: "Prefixes",
+    match: /prefix/i,
+    choose: [
+      c("She lost her toy. She is very ___.", "unhappy", "rehappy", "dishappy"),
+      c(
+        "I made a mistake. I must ___ the sentence.",
+        "rewrite",
+        "unwrite",
+        "diswrite",
+      ),
+      c("He ___ spiders. They are scary!", "dislikes", "unlikes", "relikes"),
+      c(
+        "Don't be ___ to your brother. Be nice!",
+        "unkind",
+        "rekind",
+        "diskind",
+      ),
+      c("I love this book. I want to ___ it.", "reread", "unread", "disread"),
+      c("We don't think the same. We ___.", "disagree", "unagree", "reagree"),
+    ],
+    order: [
+      "I am unhappy today.",
+      "Please rewrite this sentence.",
+      "My cat dislikes water.",
+      "It is unkind to laugh at people.",
+    ],
+    mistakes: [
+      m("She is dishappy today.", 2, "unhappy"),
+      m("Please unwrite this sentence.", 1, "rewrite"),
+      m("My cat unlikes water.", 2, "dislikes"),
+      m("It is diskind to laugh at people.", 2, "unkind"),
+    ],
+  },
+];
+
+// Order matters: the more specific topic must come before the one it contains.
+export const GRAMMAR_TOPICS: GrammarTopic[] = [
+  ...MORE_PACKS.filter((pack) => pack.isSpecific).map(toTopic),
+  ...BASE_TOPICS,
+  ...MORE_PACKS.filter((pack) => !pack.isSpecific).map(toTopic),
 ];
 
 export const findGrammarTopic = (id: string) =>
@@ -432,8 +498,8 @@ const sameTitle = (a: string, b: string) =>
 export const hasPracticeItems = (practice?: LessonGrammarPractice) =>
   Boolean(
     practice &&
-      practice.choose.length + practice.order.length + practice.mistakes.length >
-        0,
+    practice.choose.length + practice.order.length + practice.mistakes.length >
+      0,
   );
 
 /**

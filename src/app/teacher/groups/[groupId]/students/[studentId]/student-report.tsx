@@ -12,8 +12,6 @@ import { plural } from "@/lib/plural";
 import {
   activeDays,
   averageDurationMs,
-  bestStreak,
-  currentStreak,
   formatDuration,
   lastDays,
   localDay,
@@ -71,8 +69,6 @@ export const StudentReport = () => {
   const myPractices = practices.filter((item) => item.studentId === student.id);
   const sessions = sessionsOf(mine, myPractices);
   const days = activeDays(sessions);
-  const streak = currentStreak(days);
-  const best = bestStreak(days);
   const average = averageDurationMs(sessions);
   const words = wordProgressFor(lessons, mine, myPractices);
   const understands = words.filter((word) => word.level !== "learning");

@@ -35,21 +35,23 @@ export const SLIDE_PATTERNS: { id: SlidePattern; title: string; style: CSSProper
   { id: "plain", title: "Без візерунка", style: {} },
 ];
 
-export const slidePatternStyle = (id: SlidePattern | undefined): CSSProperties =>
-  (SLIDE_PATTERNS.find((pattern) => pattern.id === id) ?? SLIDE_PATTERNS[0])?.style ?? {};
-
 /** The colour of the slide card's paper: warm and soft, never plain white. */
 export const SLIDE_CARD_TONES: { id: SlideCardTone; title: string; color: string; border: string }[] = [
   { id: "cream", title: "Кремовий", color: "#fff3df", border: "#f3dfc0" },
   { id: "blush", title: "Рум'яний", color: "#f2bfb2", border: "#e49d8c" },
   { id: "mint", title: "Ялинковий", color: "#c9e0ca", border: "#a5c9a7" },
   { id: "gold", title: "Золотавий", color: "#f1d48f", border: "#dfb75e" },
-]
+];
 
-export const slideCardStyle = (id: SlideCardTone | undefined): CSSProperties => {
-  const tone = SLIDE_CARD_TONES.find((item) => item.id === id) ?? SLIDE_CARD_TONES[0];
-  return tone ? { backgroundColor: tone.color, borderColor: tone.border } : {};
+/** A lesson without a theme gets the plain brand look. */
+export const isFestiveTheme = (theme: PresentationTheme | undefined) => theme === "christmas";
+
+/** The holiday slide's paper: its colour and print. */
+export const slidePaperStyle = (toneId: SlideCardTone | undefined, patternId: SlidePattern | undefined): CSSProperties => {
+  const tone = SLIDE_CARD_TONES.find((item) => item.id === toneId) ?? SLIDE_CARD_TONES[0];
+  const pattern = SLIDE_PATTERNS.find((item) => item.id === patternId) ?? SLIDE_PATTERNS[0];
+  return {
+    ...(tone && { backgroundColor: tone.color, borderColor: tone.border }),
+    ...pattern?.style,
+  };
 };
-
-/** Only the Christmas look is drawn so far: a lesson without a theme gets it too. */
-export const isFestiveTheme = (theme: PresentationTheme | undefined) => (theme ?? "christmas") === "christmas";
