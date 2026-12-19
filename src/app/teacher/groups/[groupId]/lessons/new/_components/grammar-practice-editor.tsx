@@ -1,7 +1,10 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ChevronDown, X } from "lucide-react";
+import { useState } from "react";
 import { Field, TextArea, TextInput } from "@/components/ui/field";
+import { cn } from "@/lib/cn";
+import { plural } from "@/lib/plural";
 import { countPlayable, type PracticeText } from "@/lib/lesson-practice";
 
 type GrammarPracticeEditorProps = {
@@ -17,101 +20,125 @@ export const GrammarPracticeEditor = ({
   onRemove,
 }: GrammarPracticeEditorProps) => {
   const counts = countPlayable(value);
+  const total = counts.choose + counts.order + counts.mistakes;
+  // Empty fields wait for the teacher; ready sentences stay folded.
+  const [isOpen, setIsOpen] = useState(total === 0);
   return (
     <section
       aria-labelledby="practice-title"
-      className="flex flex-col gap-4 rounded-[20px] border-2 border-lime-300 bg-surface-card p-4"
+      className="rounded-[20px] border-2 border-lime-300 bg-surface-card"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 id="practice-title" className="text-sm font-bold text-ink">
-            Речення уроку для граматичних ігор
-          </h3>
-          <p className="mt-1 text-xs text-ink-muted">
-            Ігри беруть спершу ці речення, потім вправи системи. Рядок, що не
-            підходить під формат, просто не потрапить у гру.
-          </p>
-        </div>
+      <div className="flex items-center gap-1 p-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls="practice-fields"
+          onClick={() => setIsOpen((prev) => !prev)}
+          className="flex min-w-0 flex-1 items-center gap-3 rounded-[14px] px-2 py-1 text-left hover:bg-surface-muted focus-visible:outline-none focus-visible:shadow-focus"
+        >
+          <span className="flex flex-1 flex-col">
+            <span id="practice-title" className="font-bold text-ink">
+              Речення цього уроку
+            </span>
+            <span className="text-sm text-ink-muted">
+              {total > 0
+                ? `${total} ${plural(total, "речення", "речення", "речень")} для ігор`
+                : "Ще порожньо"}
+            </span>
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            strokeWidth={2.5}
+            className={cn(
+              "size-5 shrink-0 text-ink-muted transition-transform",
+              isOpen && "rotate-180",
+            )}
+          />
+        </button>
         <button
           type="button"
           onClick={onRemove}
           aria-label="Прибрати речення уроку"
-          className="flex size-8 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
+          className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus"
         >
           <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
         </button>
       </div>
-      <Field label="Тема" htmlFor="practice-topic">
-        <TextInput
-          id="practice-topic"
-          value={value.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-          autoComplete="off"
-        />
-      </Field>
-      <Field
-        label="Правило для пояснення (необов’язково)"
-        htmlFor="practice-rule"
-        hint="Покажеться на екрані «Пояснення», якщо в системі немає картки для цієї теми."
+      <div
+        id="practice-fields"
+        hidden={!isOpen}
+        className="border-t-2 border-line p-4"
       >
-        <TextArea
-          id="practice-rule"
-          value={value.rule}
-          onChange={(event) => onChange({ rule: event.target.value })}
-          className="min-h-20"
-          aria-describedby="practice-rule-hint"
-        />
-      </Field>
-      <Field
-        label={`Обери форму · гратиме ${counts.choose}`}
-        htmlFor="practice-choose"
-        hint="Речення з ___ | правильна форма | неправильна | неправильна"
-      >
-        <TextArea
-          id="practice-choose"
-          lang="en"
-          value={value.choose}
-          onChange={(event) => onChange({ choose: event.target.value })}
-          placeholder="She ___ a book now. | is reading | reads | are reading"
-          className="min-h-32 font-mono text-sm"
-          aria-describedby="practice-choose-hint"
-        />
-      </Field>
-      <Field
-        label={`Збери речення · гратиме ${counts.order}`}
-        htmlFor="practice-order"
-        hint="Одне правильне речення в рядку, від трьох слів."
-      >
-        <TextArea
-          id="practice-order"
-          lang="en"
-          value={value.order}
-          onChange={(event) => onChange({ order: event.target.value })}
-          placeholder="Tom is playing football now."
-          className="min-h-28 font-mono text-sm"
-          aria-describedby="practice-order-hint"
-        />
-      </Field>
-      <Field
-        label={`Знайди помилку · гратиме ${counts.mistakes}`}
-        htmlFor="practice-mistakes"
-        hint="Речення з однією помилкою | неправильне слово | як правильно"
-      >
-        <TextArea
-          id="practice-mistakes"
-          lang="en"
-          value={value.mistakes}
-          onChange={(event) => onChange({ mistakes: event.target.value })}
-          placeholder="She are reading a comic. | are | is"
-          className="min-h-28 font-mono text-sm"
-          aria-describedby="practice-mistakes-hint"
-        />
-      </Field>
-      {counts.skipped > 0 && (
-        <p className="text-xs font-semibold text-ink-danger">
-          Не потрапить у гру рядків: {counts.skipped}. Перевірте формат.
-        </p>
-      )}
+        <div className="flex flex-col gap-4">
+          <Field label="Тема" htmlFor="practice-topic">
+            <TextInput
+              id="practice-topic"
+              value={value.title}
+              onChange={(event) => onChange({ title: event.target.value })}
+              autoComplete="off"
+            />
+          </Field>
+          <Field label="Правило" htmlFor="practice-rule">
+            <TextArea
+              id="practice-rule"
+              value={value.rule}
+              onChange={(event) => onChange({ rule: event.target.value })}
+              className="min-h-20"
+              placeholder="Необов’язково"
+            />
+          </Field>
+          <Field
+            label={`Обери форму · ${counts.choose}`}
+            htmlFor="practice-choose"
+            hint="Речення з ___ | правильно | неправильно | неправильно"
+          >
+            <TextArea
+              id="practice-choose"
+              lang="en"
+              value={value.choose}
+              onChange={(event) => onChange({ choose: event.target.value })}
+              placeholder="She ___ a book now. | is reading | reads | are reading"
+              className="min-h-32 font-mono text-sm"
+              aria-describedby="practice-choose-hint"
+            />
+          </Field>
+          <Field
+            label={`Збери речення · ${counts.order}`}
+            htmlFor="practice-order"
+            hint="Кожне речення з нового рядка"
+          >
+            <TextArea
+              id="practice-order"
+              lang="en"
+              value={value.order}
+              onChange={(event) => onChange({ order: event.target.value })}
+              placeholder="Tom is playing football now."
+              className="min-h-28 font-mono text-sm"
+              aria-describedby="practice-order-hint"
+            />
+          </Field>
+          <Field
+            label={`Знайди помилку · ${counts.mistakes}`}
+            htmlFor="practice-mistakes"
+            hint="Речення | слово з помилкою | як правильно"
+          >
+            <TextArea
+              id="practice-mistakes"
+              lang="en"
+              value={value.mistakes}
+              onChange={(event) => onChange({ mistakes: event.target.value })}
+              placeholder="She are reading a comic. | are | is"
+              className="min-h-28 font-mono text-sm"
+              aria-describedby="practice-mistakes-hint"
+            />
+          </Field>
+          {counts.skipped > 0 && (
+            <p className="text-xs font-semibold text-ink-danger">
+              Рядків із помилкою у форматі: {counts.skipped}
+            </p>
+          )}
+        </div>
+      </div>
     </section>
   );
 };

@@ -1,4 +1,4 @@
-import type { GameId } from "@/lib/catalog/games";
+import { needsLessonWords, type GameId } from "@/lib/catalog/games";
 import type { Lesson, UnitSection, WordGroup } from "@/lib/teacher-store";
 import { parseLessonWords, type LessonWord } from "@/lib/word-progress";
 
@@ -79,8 +79,8 @@ export const gameWordGroup = (
 
 /** Games that play the lesson's words (the grammar games play sentences instead). */
 const WORD_CATEGORIES = new Set(["words", "listening", "movement"]);
-export const playsWords = (game: { category: string }) =>
-  WORD_CATEGORIES.has(game.category);
+export const playsWords = (game: { id?: GameId; category: string }) =>
+  WORD_CATEGORIES.has(game.category) && (!game.id || needsLessonWords(game.id));
 
 export const newWordGroupId = () =>
   `wg-${Math.random().toString(36).slice(2, 10)}`;

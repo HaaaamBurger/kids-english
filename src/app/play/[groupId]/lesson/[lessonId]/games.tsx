@@ -101,15 +101,15 @@ export const KubikSays = ({
   mood: KubikMood;
   children: ReactNode;
 }) => (
-  <div className="flex w-full max-w-2xl items-end gap-4">
+  <div className="flex w-full max-w-2xl items-end gap-3 sm:gap-4">
     <KubikPixel
       mood={mood}
       className={cn(
-        "size-24 shrink-0",
+        "size-14 shrink-0 sm:size-24",
         mood === "happy" && "animate-[bounce_0.6s_ease-in-out_1]",
       )}
     />
-    <div className="relative mb-6 flex-1 rounded-[24px] border-[3px] border-b-[6px] border-brand-200 bg-brand-50 px-6 py-4 text-center">
+    <div className="relative mb-6 min-w-0 flex-1 rounded-[24px] border-[3px] border-b-[6px] border-brand-200 bg-brand-50 px-3 py-3 sm:px-6 sm:py-4 text-center">
       <span
         aria-hidden="true"
         className="absolute bottom-5 -left-3 size-5 rotate-45 border-b-[3px] border-l-[3px] border-brand-200 bg-brand-50"

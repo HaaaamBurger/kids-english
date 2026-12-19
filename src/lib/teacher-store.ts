@@ -11,6 +11,7 @@ import type { LessonSong } from "./song";
 import type { WorldId } from "./catalog/worlds";
 import { wordImageKey, type WordImage } from "./word-image";
 import { LESSON_LEGENDARY_CHANCE, pickLegendary } from "./legendaries";
+import type { LessonListening, TeacherListening } from "./listening";
 import type { LessonVideo } from "./video-quiz";
 import type { TeacherVideo } from "./videos";
 import type {
@@ -238,13 +239,15 @@ export type Lesson = {
   wordGroups?: WordGroup[];
   /** «Дивись і відповідай»: the YouTube video and its tasks. */
   video?: LessonVideo;
+  /** «Аудіювання з картинками»: the recording and its sentences with gaps. */
+  listening?: LessonListening;
   /** A picture shown instead of the plain title on the lesson's start screen ("/covers/winter.webp"). */
   cover?: string;
   /** Worksheets children fill in, copied from the library with their pictures. */
   worksheets?: LessonWorksheet[];
   /** How the class slides look, changed right on the slides: the cover title and the card's print. */
   slides?: {
-    /** The look of the whole deck; lessons without one are Christmas, like the first decks. */
+    /** The look of the whole deck; lessons without one get the plain brand look. */
     theme?: PresentationTheme;
     title?: string;
     pattern?: SlidePattern;
@@ -253,10 +256,13 @@ export type Lesson = {
   createdAt: string;
 };
 
-export type PresentationTheme = "christmas" | "winter" | "summer";
+export type PresentationTheme = "yapigo" | "christmas" | "winter" | "summer";
 
-/** Themes of the class slides. Only Christmas is drawn so far; the others come later. */
+export const DEFAULT_PRESENTATION_THEME: PresentationTheme = "yapigo";
+
+/** Themes of the class slides. "yapigo" is the brand look with no holiday; winter and summer come later. */
 export const PRESENTATION_THEMES: { id: PresentationTheme; title: string; emoji: string; ready: boolean }[] = [
+  { id: "yapigo", title: "Без теми", emoji: "💜", ready: true },
   { id: "christmas", title: "Різдвяна", emoji: "🎄", ready: true },
   { id: "winter", title: "Зимова", emoji: "❄️", ready: false },
   { id: "summer", title: "Літня", emoji: "☀️", ready: false },
@@ -353,6 +359,8 @@ export type TeacherState = {
   worksheets: Worksheet[];
   /** The teacher's video library (links and own files). Older data has none. */
   videos: TeacherVideo[];
+  /** Listenings the teacher saved to use again. Older data has none. */
+  listenings?: TeacherListening[];
   /** When the teacher last opened her notifications (ISO). Older data has none. */
   notificationsSeenAt?: string;
   /** Notices the teacher deleted from her bell (ids from teacherNotices). Older data has none. */
@@ -575,6 +583,7 @@ const normalize = (parsed: Partial<TeacherState>): TeacherState => ({
   topicCovers: parsed.topicCovers ?? {},
   worksheets: parsed.worksheets ?? [],
   videos: parsed.videos ?? [],
+  listenings: parsed.listenings ?? [],
   notificationsSeenAt: parsed.notificationsSeenAt,
   dismissedNoticeIds: parsed.dismissedNoticeIds ?? [],
   dictionaries: Object.fromEntries(
@@ -829,6 +838,20 @@ export const saveWorksheet = (
 };
 
 /** Lessons keep their own copies, so removing it from the library doesn't touch them. */
+/** Adds the listening to the teacher's collection, the newest first. */
+export const saveListening = (listening: LessonListening): TeacherListening => {
+  const state = getSnapshot();
+  const saved = { ...listening, id: newId(), createdAt: new Date().toISOString() };
+  writeState({ ...state, listenings: [saved, ...(state.listenings ?? [])] });
+  return saved;
+};
+
+/** Lessons keep their own copies, so removing it from the collection doesn't touch them. */
+export const removeListening = (id: string) => {
+  const state = getSnapshot();
+  writeState({ ...state, listenings: (state.listenings ?? []).filter((item) => item.id !== id) });
+};
+
 /** Adds the video or replaces the one with the same id. */
 export const saveVideo = (video: TeacherVideo) => {
   const state = getSnapshot();

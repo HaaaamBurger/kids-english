@@ -1,14 +1,12 @@
 "use client";
 
 import {
-  Backpack,
   BookOpen,
+  CalendarDays,
+  Gamepad2,
+  Paperclip,
   Camera,
-  ArrowDown,
-  ArrowUp,
   Check,
-  GripVertical,
-  Shuffle,
   PenLine,
   ListChecks,
   MessageSquareText,
@@ -19,19 +17,17 @@ import {
 } from "lucide-react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { GamePreview } from "@/components/game-preview";
 import { PageHeader } from "@/components/page-header";
-import { Badge, type BadgeTone } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckMark } from "@/components/ui/check-mark";
 import { DatePicker as CalendarField } from "@/components/ui/date-picker";
 import { Field, Select, TextArea, TextInput } from "@/components/ui/field";
 import { bookTitle, findBook } from "@/lib/catalog/books";
-import { findReadyLesson, READY_LESSONS } from "@/lib/catalog/ready-lessons";
+import { findReadyLesson } from "@/lib/catalog/ready-lessons";
 import {
   findGrammarTopic,
-  GRAMMAR_TOPICS,
   grammarTopicsIn,
   hasPracticeItems,
 } from "@/lib/grammar-bank";
@@ -39,15 +35,15 @@ import type { LessonDraft } from "@/lib/lesson-draft-schema";
 import {
   practiceFromDraft,
   practiceFromText,
+  joinPractice,
   practiceToText,
   type PracticeText,
 } from "@/lib/lesson-practice";
 import {
-  GAME_CATEGORIES,
   GAMES,
+  needsLessonWords,
   PLAYABLE_GAME_IDS,
   type Game,
-  type GameCategory,
   type GameId,
 } from "@/lib/catalog/games";
 import { cn } from "@/lib/cn";
@@ -57,13 +53,13 @@ import {
   updateLesson,
   useIsClient,
   useTeacherState,
-  type GameDifficulty,
   type GameSettings,
   type Group,
   type Lesson,
   type LessonKind,
   type LessonOrigin,
   type Material,
+  DEFAULT_PRESENTATION_THEME,
   PRESENTATION_THEMES,
   type PresentationTheme,
   type UnitContent,
@@ -83,7 +79,24 @@ import {
   type ScenarioDraft,
 } from "./scenario-editor";
 import { AiDraftPanel } from "./ai-draft-panel";
+import {
+  DEFAULT_GAME_SETTINGS,
+  defaultSettingsFor,
+  GamesPicker,
+} from "./games-picker";
+import { LessonTicket } from "./lesson-ticket";
+import { ListeningEditor } from "./listening-editor";
+import { interleaveGames } from "@/lib/lesson-plan";
+import {
+  cleanListening,
+  emptyListening,
+  hasSound,
+  isPlayableListening,
+  MIN_LISTENING_ITEMS,
+  type LessonListening,
+} from "@/lib/listening";
 import { LessonOriginBadge } from "@/components/lesson-origin-badge";
+import { GrammarBlock } from "./grammar-block";
 import { GrammarPracticeEditor } from "./grammar-practice-editor";
 import { DictionaryWordsPicker } from "./dictionary-words-picker";
 import { VideoQuizEditor } from "./video-quiz-editor";
@@ -111,7 +124,6 @@ import {
   addToWordGroup,
   cleanWordGroups,
   groupsFromSections,
-  playsWords,
   termKey,
 } from "@/lib/word-groups";
 
@@ -120,53 +132,6 @@ const MIN_WORDS = 4;
 const NOTE_MAX_LENGTH = 200;
 const LESSON_DATE_CHOICES = 3;
 const DEFAULT_HOMEWORK_DAYS = 3;
-
-const DEFAULT_GAME_SETTINGS: GameSettings = { rounds: 10, difficulty: "group" };
-const DEFAULT_SECONDS_PER_ANSWER = 10;
-const ROUND_OPTIONS = [5, 10, 15, 20];
-const SECONDS_OPTIONS = [5, 10, 15, 20];
-const DIFFICULTY_OPTIONS: { value: GameDifficulty; label: string }[] = [
-  { value: "easier", label: "Легше за ціль" },
-  { value: "group", label: "Як ціль групи" },
-  { value: "harder", label: "Складніше" },
-];
-
-const defaultSettingsFor = (game: Game): GameSettings =>
-  game.timed
-    ? { ...DEFAULT_GAME_SETTINGS, secondsPerAnswer: DEFAULT_SECONDS_PER_ANSWER }
-    : DEFAULT_GAME_SETTINGS;
-
-const CATEGORY_TONES: Record<GameCategory, BadgeTone> = {
-  words: "brand",
-  sentences: "lime",
-  reading: "pink",
-  listening: "sky",
-  video: "peach",
-  movement: "mint",
-};
-
-const KIND_OPTIONS: {
-  value: LessonKind;
-  title: string;
-  description: string;
-  icon: LucideIcon;
-  iconTone: string;
-}[] = [
-  {
-    value: "lesson",
-    title: "Урок",
-    description: "Граємо разом на занятті. Доступні ігри з живим режимом.",
-    icon: Presentation,
-    iconTone: "bg-brand-100 text-brand-700",
-  },
-  {
-    value: "homework",
-    title: "Домашнє",
-    description: "Діти грають самі вдома. Відповіді прийдуть у «Вхідні».",
-    icon: Backpack,
-    iconTone: "bg-lime-200 text-lime-700",
-  },
-];
 
 const DUE_PRESETS = [
   { days: 1, label: "Завтра" },
@@ -180,6 +145,7 @@ type FormErrors = {
   words?: string;
   games?: string;
   video?: string;
+  listening?: string;
   dueDate?: string;
 };
 
@@ -191,6 +157,7 @@ const ERROR_STEPS: Record<keyof FormErrors, number> = {
   words: 2,
   games: 3,
   video: 3,
+  listening: 3,
 };
 
 const ERROR_FOCUS_TARGETS: Record<keyof FormErrors, string> = {
@@ -199,6 +166,7 @@ const ERROR_FOCUS_TARGETS: Record<keyof FormErrors, string> = {
   words: "words",
   games: "games-first",
   video: "video-quiz-url",
+  listening: "listening-collection",
   dueDate: "due-date",
 };
 
@@ -279,7 +247,7 @@ export const NewLessonForm = () => {
       group={group}
       source={source}
       editing={Boolean(editing)}
-      initialKind={initialKind}
+      kind={initialKind}
       unitContents={unitContents}
       startUnitId={searchParams.get("unit") ?? undefined}
       startSectionId={searchParams.get("section") ?? undefined}
@@ -294,7 +262,7 @@ type LessonFormBodyProps = {
   source?: Lesson;
   /** The source is the lesson itself: save changes instead of creating a new one. */
   editing?: boolean;
-  initialKind: LessonKind;
+  kind: LessonKind;
   unitContents: Record<string, UnitContent>;
   /** "?unit=…&section=…" from the course card: start on that unit's lesson 1.2. */
   startUnitId?: string;
@@ -343,6 +311,9 @@ const GRAMMAR_GAME_IDS: GameId[] = [
   "missing-word",
   "word-order",
   "find-mistake",
+  "grammar-path",
+  "type-form",
+  "fix-sentence",
 ];
 
 const isLiveOnly = (id: GameId) =>
@@ -352,7 +323,7 @@ const LessonFormBody = ({
   group,
   source,
   editing = false,
-  initialKind,
+  kind,
   unitContents,
   startUnitId,
   startSectionId,
@@ -367,7 +338,6 @@ const LessonFormBody = ({
     LESSON_DATE_CHOICES,
   );
 
-  const [kind, setKind] = useState<LessonKind>(initialKind);
   const [dictionaryPick] = useState(() =>
     fromDictionary && !source ? readDictionaryPick(group.id) : null,
   );
@@ -491,7 +461,7 @@ const LessonFormBody = ({
       ? source.gameIds.filter(
           (id) =>
             PLAYABLE_GAME_IDS.includes(id) &&
-            (initialKind !== "homework" || !isLiveOnly(id)),
+            (kind !== "homework" || !isLiveOnly(id)),
         )
       : [],
   );
@@ -500,6 +470,9 @@ const LessonFormBody = ({
   >(source?.gameSettings ?? {});
   const [video, setVideo] = useState<LessonVideo>(
     () => source?.video ?? { url: "", tasks: [] },
+  );
+  const [listening, setListening] = useState<LessonListening>(
+    () => source?.listening ?? emptyListening(),
   );
   const [worksheets, setWorksheets] = useState<LessonWorksheet[]>(
     source?.worksheets ?? [],
@@ -519,7 +492,7 @@ const LessonFormBody = ({
     editing ? (source?.writtenTask ?? "") : "",
   );
   const [presentationTheme, setPresentationTheme] = useState<PresentationTheme>(
-    source?.slides?.theme ?? "christmas",
+    source?.slides?.theme ?? DEFAULT_PRESENTATION_THEME,
   );
   const [pickedStep, setPickedStep] = useState(1);
   /** Words taken from the group's «Словник», kept apart from the teacher's own typed words. */
@@ -565,6 +538,10 @@ const LessonFormBody = ({
   const topic = isOwnTopic
     ? ownTopic.trim()
     : (customTitle ?? autoTitle).trim();
+  // New lessons don't ask for these texts; an older one that already has them can still change or clear them.
+  const hasNote = editing && Boolean(source?.note);
+  const hasWrittenTask =
+    editing && kind === "homework" && Boolean(source?.writtenTask);
   const titleLabel = kind === "homework" ? "Назва домашнього" : "Назва уроку";
   const pickedVocab = (unitContent?.vocabulary ?? [])
     .filter((item) => vocabIds.includes(item.id))
@@ -632,9 +609,6 @@ const LessonFormBody = ({
     );
   };
   const isHomework = kind === "homework";
-  const isGameSelectable = (game: Game) =>
-    !game.comingLater && !(isHomework && game.liveOnly);
-  const firstSelectableGameId = GAMES.find(isGameSelectable)?.id;
 
   const steps = lessonStepsOf({
     isHomework,
@@ -660,13 +634,6 @@ const LessonFormBody = ({
     if (errors[key]) setErrors((prev) => ({ ...prev, [key]: undefined }));
   };
 
-  const changeKind = (next: LessonKind) => {
-    setKind(next);
-    if (next === "homework") {
-      setGameIds((prev) => prev.filter((id) => !isLiveOnly(id)));
-    }
-  };
-
   const updateGameSettings = (game: Game, patch: Partial<GameSettings>) => {
     setGameSettings((prev) => ({
       ...prev,
@@ -689,7 +656,7 @@ const LessonFormBody = ({
     hasPracticeItems(grammarPractice);
 
   /** Fills the form with the AI draft; nothing is saved until the teacher presses save. */
-  const applyDraft = (draft: LessonDraft) => {
+  const applyDraft = (draft: LessonDraft, isSorted: boolean) => {
     const lower = (text: string) => text.trim().toLowerCase();
     const vocabulary = isOwnTopic ? [] : (unitContent?.vocabulary ?? []);
     const vocabByTerm = new Map(
@@ -731,8 +698,14 @@ const LessonFormBody = ({
     if (isOwnTopic && !ownTopic.trim() && grammarTitle)
       setOwnTopic(grammarTitle);
     const practice = practiceFromDraft(draft, grammarTitle || topic);
-    setPracticeText(practiceToText(practice));
-    setPracticeExamples(practice.examples ?? []);
+    // Sorted material joins what is already there; a new draft replaces the old one.
+    if (!isSorted || hasPracticeItems(practice)) {
+      const next = practiceToText(practice);
+      setPracticeText((prev) =>
+        isSorted && prev ? joinPractice(prev, next) : next,
+      );
+      setPracticeExamples(practice.examples ?? []);
+    }
 
     const suggested = draft.gameIds.filter(
       (id) => PLAYABLE_GAME_IDS.includes(id) && !(isHomework && isLiveOnly(id)),
@@ -773,7 +746,7 @@ const LessonFormBody = ({
       nextErrors.lessonDate = "Вкажіть дату уроку";
     if (!topic) nextErrors.topic = "Напишіть назву";
     // The video game and worksheets bring their own content: words are needed only for the other games.
-    const needsWords = gameIds.some((id) => id !== "video-quiz");
+    const needsWords = gameIds.some(needsLessonWords);
     if (needsWords && words.length < MIN_WORDS) {
       nextErrors.words = `Для ігор потрібно щонайменше ${MIN_WORDS} слова (зараз ${words.length})`;
     }
@@ -784,6 +757,10 @@ const LessonFormBody = ({
         nextErrors.video =
           "Додайте хоча б одне завдання: питання з правильним варіантом або текст з [пропусками]";
     }
+    if (gameIds.includes("listening-story") && !isPlayableListening(listening))
+      nextErrors.listening = hasSound(listening)
+        ? `Додайте щонайменше ${MIN_LISTENING_ITEMS} речення зі словом у [дужках]`
+        : "Оберіть готове аудіювання, завантажте запис або напишіть текст";
     if (gameIds.length === 0 && worksheets.length === 0)
       nextErrors.games = "Оберіть хоча б одну гру або додайте воркшіт";
     else if (
@@ -793,13 +770,13 @@ const LessonFormBody = ({
       !words.some((line) => termOf(line).split(/\s+/).length >= 3)
     ) {
       nextErrors.games =
-        "Для «Напиши речення» оберіть граматику з системи або додайте до слів хоча б одне речення";
+        "Для «Напиши речення» оберіть тему граматики або додайте до слів хоча б одне речення";
     } else if (
       gameIds.some((id) => GRAMMAR_GAME_IDS.includes(id)) &&
       !hasGrammarSentences
     ) {
       nextErrors.games =
-        "Для ігор з граматикою оберіть тему в «Граматика з системи» або додайте речення уроку (крок 2)";
+        "Для ігор з граматикою оберіть тему граматики або додайте свої речення (крок 2)";
     }
     setErrors(nextErrors);
 
@@ -846,8 +823,8 @@ const LessonFormBody = ({
       ),
       dueDate: isHomework ? dueDate : null,
       date: isHomework ? null : lessonDate,
-      note: note.trim() || undefined,
-      writtenTask: isHomework ? writtenTask.trim() || undefined : undefined,
+      note: (hasNote && note.trim()) || undefined,
+      writtenTask: (hasWrittenTask && writtenTask.trim()) || undefined,
       grammarTopic:
         grammarTitles.length > 0 ? grammarTitles.join(" · ") : undefined,
       materials: lessonMaterials,
@@ -864,6 +841,9 @@ const LessonFormBody = ({
                 : undefined,
             tasks: video.tasks.filter(isCompleteTask).map(cleanTask),
           }
+        : undefined,
+      listening: gameIds.includes("listening-story")
+        ? cleanListening(listening)
         : undefined,
       worksheets: worksheets.length > 0 ? worksheets : undefined,
       slides: isHomework
@@ -913,12 +893,12 @@ const LessonFormBody = ({
         }
         description={
           editing
-            ? "Зміни діти побачать одразу. Результати, які вже є, залишаться."
+            ? "Зміни діти побачать одразу"
             : readyId
-              ? `Тут ви робите власну копію «${source?.topic}» для групи «${group.name}»: можна змінити слова, ігри й вигляд презентації. Після збереження урок з’явиться в групі, звідти його й показують класу. Хочете просто показати урок як є? Натисніть «Показати на уроці».`
+              ? "Ваша копія: змініть, що треба, і збережіть."
               : source
-                ? `Тема, слова й ігри взяті з «${source.topic}». Перевірте й збережіть.`
-                : "Крок за кроком: коли, про що, у що граємо. Зберегти можна з будь-якого кроку."
+                ? `На основі «${source.topic}»`
+                : undefined
         }
         back={{ href: `/teacher/groups/${group.id}`, label: group.name }}
         actions={
@@ -942,580 +922,528 @@ const LessonFormBody = ({
       >
         <StepNav steps={steps} current={step} onPick={pickStep} />
 
-        <Card hidden={step !== 1}>
-          <StepHeader step={1} title="Що створюємо" />
-          <fieldset>
-            <legend className="sr-only">Тип заняття</legend>
-            <div className="grid grid-cols-2 gap-4">
-              {KIND_OPTIONS.map((option) => (
-                <ChoiceCard
-                  key={option.value}
-                  name="kind"
-                  checked={kind === option.value}
-                  onChange={() => changeKind(option.value)}
-                  icon={option.icon}
-                  iconTone={option.iconTone}
-                  title={option.title}
-                  description={option.description}
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <div className="min-w-0">
+            <Card hidden={step !== 1}>
+              <StepHeader
+                step={1}
+                title={isHomework ? "Домашнє і термін" : "Урок і дата"}
+              />
+              {!isHomework && (
+                <WhenPicker
+                  legend="Коли урок"
+                  tone="brand"
+                  inputId="lesson-date"
+                  choices={[
+                    ...new Set([todayIso(), ...upcomingLessonDates]),
+                  ].map((date) => ({
+                    value: date,
+                    label:
+                      date === todayIso() ? "Сьогодні" : formatShortDay(date),
+                  }))}
+                  value={lessonDate}
+                  onChange={(date) => {
+                    setLessonDate(date);
+                    clearError("lessonDate");
+                  }}
+                  error={errors.lessonDate}
+                  hint={
+                    upcomingLessonDates.length === 0
+                      ? "Додайте групі розклад, і тут будуть дні занять"
+                      : undefined
+                  }
                 />
-              ))}
-            </div>
-          </fieldset>
-
-          {!isHomework && (
-            <WhenPicker
-              legend="Коли урок"
-              tone="brand"
-              inputId="lesson-date"
-              choices={[...new Set([todayIso(), ...upcomingLessonDates])].map(
-                (date) => ({
-                  value: date,
-                  label:
-                    date === todayIso() ? "Сьогодні" : formatShortDay(date),
-                }),
               )}
-              value={lessonDate}
-              onChange={(date) => {
-                setLessonDate(date);
-                clearError("lessonDate");
-              }}
-              error={errors.lessonDate}
-              hint={
-                upcomingLessonDates.length === 0
-                  ? "Додайте розклад у налаштуваннях групи, і тут з’являться дні занять."
-                  : undefined
-              }
-            />
-          )}
 
-          {isHomework && (
-            <WhenPicker
-              legend="Коли здати"
-              tone="lime"
-              inputId="due-date"
-              choices={DUE_PRESETS.map((preset) => ({
-                value: dateInDays(preset.days),
-                label: preset.label,
-              }))}
-              value={dueDate}
-              min={toDateInputValue(new Date())}
-              onChange={(date) => {
-                setDueDate(date);
-                clearError("dueDate");
-              }}
-              error={errors.dueDate}
-            />
-          )}
-        </Card>
+              {isHomework && (
+                <WhenPicker
+                  legend="Коли здати"
+                  tone="lime"
+                  inputId="due-date"
+                  choices={DUE_PRESETS.map((preset) => ({
+                    value: dateInDays(preset.days),
+                    label: preset.label,
+                  }))}
+                  value={dueDate}
+                  min={toDateInputValue(new Date())}
+                  onChange={(date) => {
+                    setDueDate(date);
+                    clearError("dueDate");
+                  }}
+                  error={errors.dueDate}
+                />
+              )}
+            </Card>
 
-        <Card hidden={step !== 2}>
-          <StepHeader
-            step={2}
-            title="Тема і слова"
-            hint={`Підручник групи: ${bookTitle(group.bookId, group.customBookTitle, ownBooks)}`}
-          />
-          {!source && (
-            <div className="mb-4 flex flex-wrap items-center gap-2">
-              <span className="text-sm font-bold text-ink">Готовий урок:</span>
-              {READY_LESSONS.map((ready) => (
-                <Link
-                  key={ready.id}
-                  href={`?ready=${ready.id}&kind=${kind}`}
-                  className="rounded-full border-2 border-sky-300 bg-sky-50 px-4 py-1.5 text-sm font-bold text-ink hover:bg-sky-100 focus-visible:outline-none focus-visible:shadow-focus"
-                >
-                  {ready.title}
-                </Link>
-              ))}
-            </div>
-          )}
-          <div className="flex flex-col gap-5">
-            <StepBlock
-              title="Про що урок"
-              hint="Назва, юніт книги і завдання, яке діти побачать перед іграми."
-            >
+            <Card hidden={step !== 2}>
+              <StepHeader
+                step={2}
+                title="Тема і слова"
+                hint={bookTitle(group.bookId, group.customBookTitle, ownBooks)}
+              />
               <div className="flex flex-col gap-5">
-                <div className="grid grid-cols-2 items-start gap-5">
-                  <div className="flex flex-col gap-2">
-                    {!isOwnTopic && (
+                <StepBlock
+                  title={isHomework ? "Про що домашнє" : "Про що урок"}
+                >
+                  <div className="flex flex-col gap-5">
+                    <div className="grid grid-cols-2 items-start gap-5">
+                      <div className="flex flex-col gap-2">
+                        {!isOwnTopic && (
+                          <Field
+                            label={titleLabel}
+                            htmlFor="own-topic"
+                            error={errors.topic}
+                          >
+                            <TextInput
+                              id="own-topic"
+                              icon={PenLine}
+                              className="bg-surface-card"
+                              value={customTitle ?? autoTitle}
+                              maxLength={120}
+                              onChange={(event) => {
+                                setCustomTitle(event.target.value);
+                                clearError("topic");
+                              }}
+                              aria-invalid={Boolean(errors.topic)}
+                              aria-describedby={
+                                errors.topic ? "own-topic-error" : undefined
+                              }
+                              autoComplete="off"
+                            />
+                          </Field>
+                        )}
+                        {!isOwnTopic && customTitle !== null && (
+                          <button
+                            type="button"
+                            onClick={() => setCustomTitle(null)}
+                            className="self-start text-sm font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+                          >
+                            Повернути назву з книги
+                          </button>
+                        )}
+                        {isOwnTopic && (
+                          <Field
+                            label={titleLabel}
+                            htmlFor="own-topic"
+                            error={errors.topic}
+                          >
+                            <TextInput
+                              id="own-topic"
+                              icon={PenLine}
+                              className="bg-surface-card"
+                              value={ownTopic}
+                              placeholder="Food, My house, професії"
+                              maxLength={120}
+                              onChange={(event) => {
+                                setOwnTopic(event.target.value);
+                                clearError("topic");
+                              }}
+                              aria-invalid={Boolean(errors.topic)}
+                              aria-describedby={
+                                errors.topic ? "own-topic-error" : undefined
+                              }
+                              autoComplete="off"
+                            />
+                          </Field>
+                        )}
+                      </div>
+                      <Field label="Юніт" htmlFor="unit">
+                        <Select
+                          id="unit"
+                          icon={BookOpen}
+                          className="bg-surface-card"
+                          value={selectedUnitId}
+                          onChange={(event) => {
+                            const next = event.target.value;
+                            const content = unitContents[next];
+                            setUnitId(next);
+                            setSectionId(null);
+                            setWordGroups(unitWordGroups(content));
+                            setUnitMaterialIds(
+                              (content?.materials ?? []).map(
+                                (material) => material.id,
+                              ),
+                            );
+                            // A new unit starts with everything it holds selected; the teacher's own words stay.
+                            setVocabIds(
+                              (content?.vocabulary ?? []).map(
+                                (item) => item.id,
+                              ),
+                            );
+                            setPhraseIds(
+                              (content?.phrases ?? []).map((item) => item.id),
+                            );
+                            setGrammarTitles(
+                              unitGrammars(content)
+                                .map((block) => block.title)
+                                .filter(Boolean),
+                            );
+                          }}
+                        >
+                          {units.map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.title}
+                            </option>
+                          ))}
+                          <option value={OWN_TOPIC}>Своя тема</option>
+                        </Select>
+                        {!isOwnTopic && (
+                          <UnitLink
+                            unitId={selectedUnitId}
+                            content={unitContent}
+                          />
+                        )}
+                      </Field>
+                    </div>
+                    {!isOwnTopic &&
+                      (unitContent?.sections?.length ?? 0) > 0 && (
+                        <SectionPicker
+                          sections={unitContent?.sections ?? []}
+                          selectedId={sectionId}
+                          onSelect={(next) => {
+                            setSectionId(next?.id ?? null);
+                            setWordGroups(
+                              next ? [] : unitWordGroups(unitContent),
+                            );
+                            const vocabulary = unitContent?.vocabulary ?? [];
+                            const terms = new Set(
+                              (next?.words ?? []).map((term) =>
+                                term.toLowerCase(),
+                              ),
+                            );
+                            setVocabIds(
+                              vocabulary
+                                .filter(
+                                  (item) =>
+                                    terms.size === 0 ||
+                                    terms.has(item.term.toLowerCase()),
+                                )
+                                .map((item) => item.id),
+                            );
+                            if (next?.grammar) setGrammarTitles([next.grammar]);
+                            else if (!next)
+                              setGrammarTitles(
+                                unitGrammars(unitContent)
+                                  .map((block) => block.title)
+                                  .filter(Boolean),
+                              );
+                            clearError("words");
+                          }}
+                        />
+                      )}
+                    {hasNote && (
                       <Field
-                        label={titleLabel}
-                        htmlFor="own-topic"
-                        hint={
-                          customTitle === null
-                            ? "Як у книзі. Можна написати свою назву: так урок побачать на картці й діти."
-                            : `Своя назва. Як у книзі: «${autoTitle}».`
-                        }
-                        error={errors.topic}
+                        label="Повідомлення дітям"
+                        htmlFor="note"
+                        hint="Діти побачать його перед іграми"
                       >
                         <TextInput
-                          id="own-topic"
-                          icon={PenLine}
+                          id="note"
+                          icon={MessageSquareText}
+                          value={note}
+                          maxLength={NOTE_MAX_LENGTH}
+                          onChange={(event) => setNote(event.target.value)}
+                          placeholder="Необов’язково. Наприклад: спершу повтори слова, потім грай"
                           className="bg-surface-card"
-                          value={customTitle ?? autoTitle}
-                          maxLength={120}
-                          onChange={(event) => {
-                            setCustomTitle(event.target.value);
-                            clearError("topic");
-                          }}
-                          aria-invalid={Boolean(errors.topic)}
-                          aria-describedby={
-                            errors.topic ? "own-topic-error" : "own-topic-hint"
-                          }
-                          autoComplete="off"
+                          aria-describedby="note-hint"
                         />
                       </Field>
                     )}
-                    {!isOwnTopic && customTitle !== null && (
-                      <button
-                        type="button"
-                        onClick={() => setCustomTitle(null)}
-                        className="-mt-3 self-start text-sm font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
-                      >
-                        Повернути назву з книги
-                      </button>
-                    )}
-                    {isOwnTopic && (
+                    {hasWrittenTask && (
                       <Field
-                        label={titleLabel}
-                        htmlFor="own-topic"
-                        hint="Наприклад: Food, My house, Транспорт і професії"
-                        error={errors.topic}
+                        label="Завдання в зошиті"
+                        htmlFor="written-task"
+                        hint="Діти надішлють фото у «Вхідні»"
                       >
-                        <TextInput
-                          id="own-topic"
-                          icon={PenLine}
-                          className="bg-surface-card"
-                          value={ownTopic}
-                          maxLength={120}
-                          onChange={(event) => {
-                            setOwnTopic(event.target.value);
-                            clearError("topic");
-                          }}
-                          aria-invalid={Boolean(errors.topic)}
-                          aria-describedby={
-                            errors.topic ? "own-topic-error" : "own-topic-hint"
+                        <TextArea
+                          id="written-task"
+                          icon={Camera}
+                          value={writtenTask}
+                          maxLength={NOTE_MAX_LENGTH}
+                          onChange={(event) =>
+                            setWrittenTask(event.target.value)
                           }
-                          autoComplete="off"
+                          placeholder="Необов’язково. Workbook, с. 12, вправи 1–3"
+                          className="min-h-20"
+                          aria-describedby="written-task-hint"
                         />
                       </Field>
                     )}
                   </div>
-                  <Field label="Юніт" htmlFor="unit">
-                    <Select
-                      id="unit"
-                      icon={BookOpen}
-                      className="bg-surface-card"
-                      value={selectedUnitId}
-                      onChange={(event) => {
-                        const next = event.target.value;
-                        const content = unitContents[next];
-                        setUnitId(next);
-                        setSectionId(null);
-                        setWordGroups(unitWordGroups(content));
-                        setUnitMaterialIds(
-                          (content?.materials ?? []).map(
-                            (material) => material.id,
-                          ),
-                        );
-                        // A new unit starts with everything it holds selected; the teacher's own words stay.
-                        setVocabIds(
-                          (content?.vocabulary ?? []).map((item) => item.id),
-                        );
-                        setPhraseIds(
-                          (content?.phrases ?? []).map((item) => item.id),
-                        );
-                        setGrammarTitles(
-                          unitGrammars(content)
-                            .map((block) => block.title)
-                            .filter(Boolean),
-                        );
-                      }}
-                    >
-                      {units.map((unit) => (
-                        <option key={unit.id} value={unit.id}>
-                          {unit.title}
-                        </option>
-                      ))}
-                      <option value={OWN_TOPIC}>Своя тема</option>
-                    </Select>
-                  </Field>
-                </div>
-                {!isOwnTopic && (
-                  <UnitSummary unitId={selectedUnitId} content={unitContent} />
-                )}
-                {!isOwnTopic && (unitContent?.sections?.length ?? 0) > 0 && (
-                  <SectionPicker
-                    sections={unitContent?.sections ?? []}
-                    selectedId={sectionId}
-                    onSelect={(next) => {
-                      setSectionId(next?.id ?? null);
-                      setWordGroups(next ? [] : unitWordGroups(unitContent));
-                      const vocabulary = unitContent?.vocabulary ?? [];
-                      const terms = new Set(
-                        (next?.words ?? []).map((term) => term.toLowerCase()),
-                      );
-                      setVocabIds(
-                        vocabulary
-                          .filter(
-                            (item) =>
-                              terms.size === 0 ||
-                              terms.has(item.term.toLowerCase()),
-                          )
-                          .map((item) => item.id),
-                      );
-                      if (next?.grammar) setGrammarTitles([next.grammar]);
-                      else if (!next)
-                        setGrammarTitles(
-                          unitGrammars(unitContent)
-                            .map((block) => block.title)
-                            .filter(Boolean),
-                        );
-                      clearError("words");
-                    }}
-                  />
-                )}
-                <Field
-                  label="Завдання для дітей (необов’язково)"
-                  htmlFor="note"
-                  hint={`Діти побачать це перед іграми. ${note.length} / ${NOTE_MAX_LENGTH}`}
-                >
-                  <TextInput
-                    id="note"
-                    icon={MessageSquareText}
-                    value={note}
-                    maxLength={NOTE_MAX_LENGTH}
-                    onChange={(event) => setNote(event.target.value)}
-                    placeholder="Повтори слова про дім і пройди лаву без падінь!"
-                    className="bg-surface-card"
-                    aria-describedby="note-hint"
-                  />
-                </Field>
-                {isHomework && (
-                  <Field
-                    label="Письмове завдання з фото (необов’язково)"
-                    htmlFor="written-task"
-                    hint="Діти виконають у зошиті, сфотографують і надішлють вам. Ви переглянете у «Вхідних» і напишете відгук."
-                  >
-                    <TextArea
-                      id="written-task"
-                      icon={Camera}
-                      value={writtenTask}
-                      maxLength={NOTE_MAX_LENGTH}
-                      onChange={(event) => setWrittenTask(event.target.value)}
-                      placeholder="Workbook, с. 12, вправи 1–3"
-                      className="min-h-20"
-                      aria-describedby="written-task-hint"
-                    />
-                  </Field>
-                )}
-              </div>
-            </StepBlock>
-            <StepBlock
-              title="Слова"
-              hint={`Урок збирається зі словника групи: відкрийте папку й торкніться слів. Потрібно щонайменше ${MIN_WORDS}. Нові слова й фото додаються в «Словнику».`}
-              badge={`${words.length} ${pluralWords(words.length)}`}
-            >
-              <DictionaryWordsPicker
-                groupId={group.id}
-                unitId={isOwnTopic ? undefined : selectedUnitId}
-                presentKeys={presentTerms}
-                onAdd={addDictionaryWords}
-                onRemove={removeLessonWords}
-              />
-              {errors.words && (
-                <p
-                  role="alert"
-                  className="mt-3 text-sm font-semibold text-ink-danger"
-                >
-                  {errors.words}
-                </p>
-              )}
-              <div className="mt-4 flex flex-col gap-4">
-                {!isOwnTopic && unitContent && (
-                  <UnitContentPicker
-                    parts={["phrases"]}
-                    content={unitContent}
-                    vocabIds={vocabIds}
-                    onVocabChange={setVocabIds}
-                    phraseIds={phraseIds}
-                    onPhrasesChange={(ids) => {
-                      setPhraseIds(ids);
-                      clearError("words");
-                    }}
-                    grammarTitles={grammarTitles}
-                    onGrammarChange={setGrammarTitles}
-                  />
-                )}
-              </div>
-            </StepBlock>
-            <StepBlock
-              title="Граматика"
-              hint="Для ігор «Обери форму», «Збери речення» і «Знайди помилку». Необов’язково."
-            >
-              <div className="flex flex-col gap-4">
-                <ChosenGrammar
-                  titles={grammarTitles}
-                  onRemove={(title) =>
-                    setGrammarTitles((prev) =>
-                      prev.filter((item) => item !== title),
-                    )
+                </StepBlock>
+                <StepBlock
+                  title="Слова"
+                  hint={
+                    words.length < MIN_WORDS
+                      ? `Щонайменше ${MIN_WORDS}`
+                      : undefined
                   }
-                />
-                <div className="grid grid-cols-[repeat(auto-fit,minmax(320px,1fr))] items-start gap-4">
-                  {!isOwnTopic && unitContent && (
-                    <UnitContentPicker
-                      parts={["grammar"]}
-                      content={unitContent}
-                      vocabIds={vocabIds}
-                      onVocabChange={setVocabIds}
-                      phraseIds={phraseIds}
-                      onPhrasesChange={setPhraseIds}
-                      grammarTitles={grammarTitles}
-                      onGrammarChange={setGrammarTitles}
-                    />
+                  badge={`${words.length} ${pluralWords(words.length)}`}
+                >
+                  <DictionaryWordsPicker
+                    groupId={group.id}
+                    unitId={isOwnTopic ? undefined : selectedUnitId}
+                    presentKeys={presentTerms}
+                    onAdd={addDictionaryWords}
+                    onRemove={removeLessonWords}
+                  />
+                  {errors.words && (
+                    <p
+                      role="alert"
+                      className="mt-3 text-sm font-semibold text-ink-danger"
+                    >
+                      {errors.words}
+                    </p>
                   )}
-                  <SystemGrammarPicker
-                    selected={grammarTitles}
-                    onChange={setGrammarTitles}
-                  />
-                </div>
-                {practiceText ? (
-                  <GrammarPracticeEditor
-                    value={practiceText}
-                    onChange={(patch) =>
-                      setPracticeText((prev) =>
-                        prev ? { ...prev, ...patch } : prev,
-                      )
-                    }
-                    onRemove={() => {
-                      setPracticeText(null);
-                      setPracticeExamples([]);
-                    }}
-                  />
-                ) : (
+                  <div className="mt-4 flex flex-col gap-4">
+                    {!isOwnTopic && unitContent && (
+                      <UnitContentPicker
+                        parts={["phrases"]}
+                        content={unitContent}
+                        vocabIds={vocabIds}
+                        onVocabChange={setVocabIds}
+                        phraseIds={phraseIds}
+                        onPhrasesChange={(ids) => {
+                          setPhraseIds(ids);
+                          clearError("words");
+                        }}
+                        grammarTitles={grammarTitles}
+                        onGrammarChange={setGrammarTitles}
+                      />
+                    )}
+                  </div>
+                </StepBlock>
+                <StepBlock title="Граматика">
+                  <div className="flex flex-col gap-4">
+                    <GrammarBlock
+                      titles={grammarTitles}
+                      unitGrammars={
+                        isOwnTopic
+                          ? []
+                          : unitGrammars(unitContent).filter(
+                              (block) => block.title,
+                            )
+                      }
+                      ownTitle={grammarPractice?.title}
+                      onChange={setGrammarTitles}
+                    />
+                    {practiceText ? (
+                      <GrammarPracticeEditor
+                        value={practiceText}
+                        onChange={(patch) =>
+                          setPracticeText((prev) =>
+                            prev ? { ...prev, ...patch } : prev,
+                          )
+                        }
+                        onRemove={() => {
+                          setPracticeText(null);
+                          setPracticeExamples([]);
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPracticeText(
+                            practiceToText({
+                              title: grammarTitles[0] ?? "",
+                              choose: [],
+                              order: [],
+                              mistakes: [],
+                            }),
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 self-start rounded-full px-2 py-1 text-sm font-bold text-ink-brand hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+                      >
+                        <Plus
+                          aria-hidden="true"
+                          className="size-4"
+                          strokeWidth={2.5}
+                        />
+                        Свої речення
+                      </button>
+                    )}
+                  </div>
+                </StepBlock>
+              </div>
+              <AiDraftPanel
+                key={isOwnTopic ? "own" : selectedUnitId}
+                groupLevel={group.currentLevel}
+                onDraft={applyDraft}
+                request={{
+                  kind,
+                  source: isOwnTopic ? "own" : "book",
+                  topic: isOwnTopic
+                    ? topic
+                    : [unitTitle, unitContent?.topic, section && autoTitle]
+                        .filter(Boolean)
+                        .join(" · "),
+                  words: words.slice(0, 80).map((line) => line.slice(0, 120)),
+                  grammar: grammarTitles.slice(0, 6),
+                }}
+              />
+              {origin === "ai" && (
+                <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
+                  <LessonOriginBadge lesson={{ origin }} />
                   <button
                     type="button"
-                    onClick={() =>
-                      setPracticeText(
-                        practiceToText({
-                          title: grammarTitles[0] ?? "",
-                          choose: [],
-                          order: [],
-                          mistakes: [],
-                        }),
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 self-start rounded-full px-2 py-1 text-sm font-bold text-ink-brand hover:bg-brand-50 focus-visible:outline-none focus-visible:shadow-focus"
+                    onClick={() => setOrigin("teacher")}
+                    className="font-bold text-ink-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:shadow-focus"
                   >
-                    <Plus
-                      aria-hidden="true"
-                      className="size-4"
-                      strokeWidth={2.5}
-                    />
-                    Свої речення для граматичних ігор
+                    Позначити як авторський
                   </button>
-                )}
-              </div>
-            </StepBlock>
-          </div>
-          <AiDraftPanel
-            key={isOwnTopic ? "own" : selectedUnitId}
-            groupLevel={group.currentLevel}
-            onDraft={applyDraft}
-            request={{
-              kind,
-              source: isOwnTopic ? "own" : "book",
-              topic: isOwnTopic
-                ? topic
-                : [unitTitle, unitContent?.topic, section && autoTitle]
-                    .filter(Boolean)
-                    .join(" · "),
-              words: words.slice(0, 80).map((line) => line.slice(0, 120)),
-              grammar: grammarTitles.slice(0, 6),
-            }}
-          />
-          {origin === "ai" && (
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm text-ink-muted">
-              <LessonOriginBadge lesson={{ origin }} />
-              <span>Так урок буде позначено у списку уроків.</span>
-              <button
-                type="button"
-                onClick={() => setOrigin("teacher")}
-                className="font-bold text-ink-brand underline-offset-4 hover:underline focus-visible:outline-none focus-visible:shadow-focus"
-              >
-                Я все переписала: позначити як авторський
-              </button>
-            </div>
-          )}
-        </Card>
-
-        <Card hidden={step !== 3}>
-          <div className="mb-5 flex items-start justify-between gap-4">
-            <StepHeader
-              step={3}
-              title="У що граємо"
-              hint="Прев'ю показують ідею гри. Справжні ігри будуть у стилі блокового світу."
-            />
-            <Badge tone="brand">Обрано: {gameIds.length}</Badge>
-          </div>
-          {errors.games && (
-            <p
-              id="games-error"
-              role="alert"
-              className="mb-4 text-sm font-semibold text-ink-danger"
-            >
-              {errors.games}
-            </p>
-          )}
-          <div className="flex flex-col gap-7">
-            {GAME_CATEGORIES.map((category) => (
-              <fieldset
-                key={category.id}
-                aria-describedby={errors.games ? "games-error" : undefined}
-              >
-                <legend className="mb-3">
-                  <Badge tone={CATEGORY_TONES[category.id]}>
-                    {category.title}
-                  </Badge>
-                </legend>
-                <div className="grid grid-cols-3 gap-4">
-                  {GAMES.filter((game) => game.category === category.id).map(
-                    (game) => (
-                      <GameOption
-                        key={game.id}
-                        inputId={
-                          game.id === firstSelectableGameId
-                            ? "games-first"
-                            : undefined
-                        }
-                        game={game}
-                        checked={gameIds.includes(game.id)}
-                        disabled={!isGameSelectable(game)}
-                        disabledReason={
-                          game.comingLater ? "Скоро" : "Лише на живому уроці"
-                        }
-                        onToggle={() => toggleGame(game.id)}
-                        settings={
-                          gameSettings[game.id] ?? defaultSettingsFor(game)
-                        }
-                        onSettingsChange={(patch) =>
-                          updateGameSettings(game, patch)
-                        }
-                        topics={topicOptions}
-                      />
-                    ),
-                  )}
                 </div>
-              </fieldset>
-            ))}
-          </div>
-          {gameIds.includes("video-quiz") && (
-            <VideoQuizEditor
-              value={video}
-              onChange={(next) => {
-                setVideo(next);
-                clearError("video");
-              }}
-              error={errors.video}
-            />
-          )}
-          <LessonPlan gameIds={gameIds} onChange={setGameIds} />
-        </Card>
+              )}
+            </Card>
 
-        <Card hidden={step !== 4}>
-          <StepHeader
-            step={4}
-            title="Матеріали й інші заняття"
-            hint="Необов’язково. Посилання на Miro, відео, пісні, а також що робите крім ігор."
-          />
-          <div className="flex flex-col gap-6">
-            <WorksheetsPicker
-              value={worksheets}
-              onChange={(next) => {
-                setWorksheets(next);
-                clearError("games");
-              }}
-              startWorksheetId={startWorksheetId}
-            />
-            {unitMaterials.length > 0 && (
-              <fieldset>
-                <legend className="mb-2 text-sm font-bold text-ink">
-                  З юніту
-                </legend>
-                <ul className="flex flex-col gap-2">
-                  {unitMaterials.map((material) => (
-                    <li key={material.id}>
-                      <label className="flex cursor-pointer items-center gap-3 rounded-[16px] border-2 border-line px-3 py-2 has-checked:border-brand-500 has-checked:bg-brand-50 has-focus-visible:shadow-focus">
-                        <input
-                          type="checkbox"
-                          checked={unitMaterialIds.includes(material.id)}
-                          onChange={() =>
-                            setUnitMaterialIds((prev) =>
-                              prev.includes(material.id)
-                                ? prev.filter((id) => id !== material.id)
-                                : [...prev, material.id],
-                            )
-                          }
-                          className="sr-only"
-                        />
-                        <MaterialIcon url={material.url} />
-                        <span className="min-w-0 flex-1 truncate font-bold text-ink">
-                          {material.title || material.url}
-                        </span>
-                        <CheckMark
-                          checked={unitMaterialIds.includes(material.id)}
-                        />
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
-            )}
-            <div>
-              <p className="mb-2 text-sm font-bold text-ink">
-                Додати посилання для цього уроку
-              </p>
-              <MaterialsEditor
-                idPrefix="lesson-material"
-                materials={extraMaterials}
-                onChange={setExtraMaterials}
+            <Card hidden={step !== 3}>
+              <StepHeader
+                step={3}
+                title="У що граємо"
+                hint="План і порядок — справа"
               />
-            </div>
-            <ActivitiesEditor
-              activities={activities}
-              onChange={setActivities}
-            />
-          </div>
-        </Card>
+              {errors.games && (
+                <p
+                  id="games-error"
+                  role="alert"
+                  className="mb-4 text-sm font-semibold text-ink-danger"
+                >
+                  {errors.games}
+                </p>
+              )}
+              <GamesPicker
+                gameIds={gameIds}
+                isHomework={isHomework}
+                onToggle={toggleGame}
+                settingsOf={(game) =>
+                  gameSettings[game.id] ?? defaultSettingsFor(game)
+                }
+                onSettingsChange={updateGameSettings}
+                topics={topicOptions}
+                describedBy={errors.games ? "games-error" : undefined}
+              />
+              {gameIds.includes("listening-story") && (
+                <ListeningEditor
+                  value={listening}
+                  onChange={(next) => {
+                    setListening(next);
+                    clearError("listening");
+                  }}
+                  error={errors.listening}
+                />
+              )}
+              {gameIds.includes("video-quiz") && (
+                <VideoQuizEditor
+                  value={video}
+                  onChange={(next) => {
+                    setVideo(next);
+                    clearError("video");
+                  }}
+                  error={errors.video}
+                />
+              )}
+            </Card>
 
-        {!isHomework && (
-          <Card hidden={step !== 5}>
-            <StepHeader
-              step={5}
-              title="Сценарій уроку"
-              hint="Необов’язково. Етапи йдуть по черзі в «Показати на уроці»: кожен — свій екран."
-            />
-            <PresentationThemePicker
-              value={presentationTheme}
-              onChange={setPresentationTheme}
-            />
-            <ScenarioEditor
-              draft={scenarioDraft}
-              onChange={(patch) =>
-                setScenarioDraft((prev) => ({ ...prev, ...patch }))
-              }
-              materials={[
-                ...unitMaterials.filter((material) =>
-                  unitMaterialIds.includes(material.id),
-                ),
-                ...extraMaterials,
-              ]}
-              hasGrammar={grammarTitles.length > 0}
-              gameCount={gameIds.length}
-              topics={topicOptions}
-            />
-          </Card>
-        )}
+            <Card hidden={step !== 4}>
+              <StepHeader step={4} title="Матеріали" />
+              <div className="flex flex-col gap-6">
+                <WorksheetsPicker
+                  value={worksheets}
+                  onChange={(next) => {
+                    setWorksheets(next);
+                    clearError("games");
+                  }}
+                  startWorksheetId={startWorksheetId}
+                />
+                {unitMaterials.length > 0 && (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-bold text-ink">
+                      З юніту
+                    </legend>
+                    <ul className="flex flex-col gap-2">
+                      {unitMaterials.map((material) => (
+                        <li key={material.id}>
+                          <label className="flex cursor-pointer items-center gap-3 rounded-[16px] border-2 border-line px-3 py-2 has-checked:border-brand-500 has-checked:bg-brand-50 has-focus-visible:shadow-focus">
+                            <input
+                              type="checkbox"
+                              checked={unitMaterialIds.includes(material.id)}
+                              onChange={() =>
+                                setUnitMaterialIds((prev) =>
+                                  prev.includes(material.id)
+                                    ? prev.filter((id) => id !== material.id)
+                                    : [...prev, material.id],
+                                )
+                              }
+                              className="sr-only"
+                            />
+                            <MaterialIcon url={material.url} />
+                            <span className="min-w-0 flex-1 truncate font-bold text-ink">
+                              {material.title || material.url}
+                            </span>
+                            <CheckMark
+                              checked={unitMaterialIds.includes(material.id)}
+                            />
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  </fieldset>
+                )}
+                <div>
+                  <p className="mb-2 text-sm font-bold text-ink">Посилання</p>
+                  <MaterialsEditor
+                    idPrefix="lesson-material"
+                    materials={extraMaterials}
+                    onChange={setExtraMaterials}
+                  />
+                </div>
+                <ActivitiesEditor
+                  activities={activities}
+                  onChange={setActivities}
+                />
+              </div>
+            </Card>
+
+            {!isHomework && (
+              <Card hidden={step !== 5}>
+                <StepHeader
+                  step={5}
+                  title="Сценарій уроку"
+                  hint="Кожен етап — окремий екран на уроці"
+                />
+                <PresentationThemePicker
+                  value={presentationTheme}
+                  onChange={setPresentationTheme}
+                />
+                <ScenarioEditor
+                  draft={scenarioDraft}
+                  onChange={(patch) =>
+                    setScenarioDraft((prev) => ({ ...prev, ...patch }))
+                  }
+                  materials={[
+                    ...unitMaterials.filter((material) =>
+                      unitMaterialIds.includes(material.id),
+                    ),
+                    ...extraMaterials,
+                  ]}
+                  hasGrammar={grammarTitles.length > 0}
+                  gameCount={gameIds.length}
+                  topics={topicOptions}
+                />
+              </Card>
+            )}
+          </div>
+          <LessonTicket
+            kindTitle={isHomework ? "Домашнє" : "Урок"}
+            topic={topic}
+            day={ticketDay(isHomework, isHomework ? dueDate : lessonDate)}
+            words={words.map(termOf)}
+            grammar={grammarTitles}
+            gameIds={gameIds}
+            onGamesChange={setGameIds}
+            onPickStep={pickStep}
+          />
+        </div>
 
         <SummaryBar
           back={
@@ -1524,8 +1452,6 @@ const LessonFormBody = ({
           next={
             <NextStepButton steps={steps} current={step} onPick={pickStep} />
           }
-          kind={kind}
-          topic={topic}
           submitLabel={
             editing
               ? "Зберегти зміни"
@@ -1602,17 +1528,49 @@ const hasScenarioStages = (draft: ScenarioDraft) =>
   draft.speakingOn ||
   draft.exitOn;
 
+/** Every step has its own colour and icon, so the teacher sees at once where she is. */
+const STEP_LOOKS: Record<number, { box: string; icon: LucideIcon }> = {
+  1: { box: "bg-brand-100 text-brand-700", icon: CalendarDays },
+  2: { box: "bg-sky-100 text-sky-700", icon: BookOpen },
+  3: { box: "bg-lime-200 text-lime-700", icon: Gamepad2 },
+  4: { box: "bg-peach-100 text-peach-700", icon: Paperclip },
+  5: { box: "bg-pink-100 text-pink-700", icon: Presentation },
+};
+
 type StepHeaderProps = { step: number; title: string; hint?: string };
 
-const StepHeader = ({ step, title, hint }: StepHeaderProps) => (
-  <header className="mb-5">
-    <h2 className="font-display text-2xl font-bold text-ink">
-      <span className="sr-only">Крок {step}: </span>
-      {title}
-    </h2>
-    {hint && <p className="mt-1 text-sm text-ink-muted">{hint}</p>}
-  </header>
-);
+const StepHeader = ({ step, title, hint }: StepHeaderProps) => {
+  const look = STEP_LOOKS[step];
+  if (!look) return null;
+
+  return (
+    <header
+      className={cn(
+        "-mx-7 -mt-7 mb-6 flex items-center gap-4 rounded-t-card px-7 py-5",
+        look.box,
+      )}
+    >
+      <span className="flex size-12 shrink-0 items-center justify-center rounded-[16px] bg-surface-card">
+        <look.icon aria-hidden="true" className="size-6" strokeWidth={2.5} />
+      </span>
+      <div>
+        <h2 className="font-display text-2xl font-bold text-ink">
+          <span className="sr-only">Крок {step}: </span>
+          {title}
+        </h2>
+        {hint && (
+          <p className="mt-0.5 text-sm font-semibold text-ink-muted">{hint}</p>
+        )}
+      </div>
+    </header>
+  );
+};
+
+const ticketDay = (isHomework: boolean, date: string) => {
+  if (!date) return "Дату ще не обрано";
+  const day = date === todayIso() ? "сьогодні" : formatShortDay(date);
+  return isHomework ? `Здати: ${day}` : `Коли: ${day}`;
+};
 
 const DATE_TONES = {
   brand: {
@@ -1700,43 +1658,9 @@ const WhenPicker = ({
   </fieldset>
 );
 
-type ChosenGrammarProps = {
-  titles: string[];
-  onRemove: (title: string) => void;
-};
-
-/** What the grammar games will play, at a glance, each with a way out. */
-const ChosenGrammar = ({ titles, onRemove }: ChosenGrammarProps) => (
-  <div className="flex flex-wrap items-center gap-2 rounded-[18px] bg-brand-50 px-4 py-3">
-    <span className="text-sm font-bold text-ink">У грі:</span>
-    {titles.length === 0 ? (
-      <span className="text-sm text-ink-muted">
-        ще нічого. Оберіть тему з юніту або системи нижче.
-      </span>
-    ) : (
-      titles.map((title) => (
-        <span
-          key={title}
-          className="inline-flex items-center gap-1 rounded-full bg-brand-600 py-1 pr-1 pl-3 text-sm font-bold text-white"
-        >
-          {title}
-          <button
-            type="button"
-            onClick={() => onRemove(title)}
-            aria-label={`Прибрати «${title}»`}
-            className="flex size-6 items-center justify-center rounded-full hover:bg-white/20 focus-visible:outline-none focus-visible:shadow-focus"
-          >
-            <X aria-hidden="true" className="size-3.5" strokeWidth={3} />
-          </button>
-        </span>
-      ))
-    )}
-  </div>
-);
-
 type StepBlockProps = {
   title: string;
-  hint: string;
+  hint?: string;
   /** A short count next to the title, e.g. «12 слів». */
   badge?: string;
   children: ReactNode;
@@ -1748,7 +1672,7 @@ const StepBlock = ({ title, hint, badge, children }: StepBlockProps) => (
     <header className="mb-4 flex items-start justify-between gap-4">
       <div>
         <h3 className="font-display text-lg font-bold text-ink">{title}</h3>
-        <p className="mt-0.5 text-sm text-ink-muted">{hint}</p>
+        {hint && <p className="mt-0.5 text-sm text-ink-muted">{hint}</p>}
       </div>
       {badge && <Badge tone="brand">{badge}</Badge>}
     </header>
@@ -1756,286 +1680,18 @@ const StepBlock = ({ title, hint, badge, children }: StepBlockProps) => (
   </section>
 );
 
-type ChoiceCardProps = {
-  name: string;
-  checked: boolean;
-  onChange: () => void;
-  icon: LucideIcon;
-  iconTone: string;
-  title: string;
-  description: string;
-};
-
-const ChoiceCard = ({
-  name,
-  checked,
-  onChange,
-  icon: Icon,
-  iconTone,
-  title,
-  description,
-}: ChoiceCardProps) => (
-  <label className="relative flex cursor-pointer items-start gap-4 rounded-[20px] border-2 border-line p-5 transition-[transform,border-color,background-color] hover:border-line-strong active:scale-[0.99] has-checked:border-brand-500 has-checked:bg-brand-50 has-focus-visible:shadow-focus">
-    <input
-      type="radio"
-      name={name}
-      checked={checked}
-      onChange={onChange}
-      className="sr-only"
-    />
-    <span
-      className={cn(
-        "flex size-14 shrink-0 items-center justify-center rounded-2xl",
-        iconTone,
-      )}
-    >
-      <Icon aria-hidden="true" className="size-7" strokeWidth={2.25} />
-    </span>
-    <span className="flex flex-col gap-1 pr-8">
-      <span className="font-display text-lg font-bold text-ink">{title}</span>
-      <span className="text-sm text-ink-muted">{description}</span>
-    </span>
-    <CheckMark checked={checked} className="absolute top-4 right-4" />
-  </label>
-);
-
-type GameOptionProps = {
-  inputId?: string;
-  game: Game;
-  checked: boolean;
-  disabled: boolean;
-  disabledReason: string;
-  onToggle: () => void;
-  settings: GameSettings;
-  onSettingsChange: (patch: Partial<GameSettings>) => void;
-  topics: TopicOption[];
-};
-
-/** A word topic of the lesson as the game's "Слова" dropdown shows it. */
-type TopicOption = { id: string; title: string; count: number };
-
-const GameOption = ({
-  inputId,
-  game,
-  checked,
-  disabled,
-  disabledReason,
-  onToggle,
-  settings,
-  onSettingsChange,
-  topics,
-}: GameOptionProps) => (
-  <div
-    className={cn(
-      "flex h-full flex-col rounded-[20px] border-2 transition-[border-color,background-color]",
-      disabled
-        ? "border-line bg-surface-disabled"
-        : "border-line hover:border-line-strong has-checked:border-brand-500 has-checked:bg-brand-50",
-    )}
-  >
-    <label
-      className={cn(
-        "flex flex-1 flex-col gap-3 rounded-[18px] p-3 transition-transform",
-        disabled
-          ? "cursor-not-allowed"
-          : "cursor-pointer active:scale-[0.99] has-focus-visible:shadow-focus",
-      )}
-    >
-      <input
-        id={inputId}
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={onToggle}
-        className="sr-only"
-      />
-      <GamePreview id={game.id} category={game.category} muted={disabled} />
-      <div className="flex items-start justify-between gap-2 px-1">
-        <span className="flex flex-col gap-1">
-          <span
-            className={cn(
-              "font-display font-bold",
-              disabled ? "text-ink-muted" : "text-ink",
-            )}
-          >
-            {game.title}
-          </span>
-          <span className="text-sm text-ink-muted">{game.description}</span>
-        </span>
-        {!disabled && <CheckMark checked={checked} />}
-      </div>
-      {(disabled || game.hasLiveMode || game.deviceAnswers) && (
-        <span className="mt-auto flex flex-wrap gap-1 px-1">
-          {disabled ? (
-            <Badge>{disabledReason}</Badge>
-          ) : (
-            <>
-              {game.hasLiveMode && (
-                <Badge tone="sky">Є режим живого уроку</Badge>
-              )}
-              {game.deviceAnswers && (
-                <Badge tone="sky">📱 Відповіді з пристроїв</Badge>
-              )}
-            </>
-          )}
-        </span>
-      )}
-    </label>
-    {checked && !disabled && (
-      <GameSettingsFields
-        game={game}
-        settings={settings}
-        onChange={onSettingsChange}
-        topics={topics}
-      />
-    )}
-  </div>
-);
-
-type GameSettingsFieldsProps = {
-  game: Game;
-  settings: GameSettings;
-  onChange: (patch: Partial<GameSettings>) => void;
-  topics: TopicOption[];
-};
-
-/** Lives outside the card's <label> so using a dropdown never toggles the game off. */
-const GameSettingsFields = ({
-  game,
-  settings,
-  onChange,
-  topics,
-}: GameSettingsFieldsProps) => (
-  <div className="grid grid-cols-2 gap-2 border-t-2 border-brand-100 px-3 pt-3 pb-3">
-    {topics.length > 0 && playsWords(game) && (
-      <div className="col-span-2">
-        <SmallSelect
-          id={`${game.id}-words`}
-          label="Слова"
-          value={
-            topics.some((topic) => topic.id === settings.wordGroupId)
-              ? (settings.wordGroupId ?? "")
-              : ""
-          }
-          onChange={(value) => onChange({ wordGroupId: value || undefined })}
-          options={[
-            { value: "", label: "Усі слова уроку" },
-            ...topics.map((topic) => ({
-              value: topic.id,
-              label: `${topic.title} (${topic.count})`,
-            })),
-          ]}
-        />
-      </div>
-    )}
-    <SmallSelect
-      id={`${game.id}-rounds`}
-      label="Раундів"
-      value={String(settings.rounds)}
-      onChange={(value) => onChange({ rounds: Number(value) })}
-      options={ROUND_OPTIONS.map((count) => ({
-        value: String(count),
-        label: String(count),
-      }))}
-    />
-    {game.timed ? (
-      <SmallSelect
-        id={`${game.id}-seconds`}
-        label="Час на відповідь"
-        value={String(settings.secondsPerAnswer ?? DEFAULT_SECONDS_PER_ANSWER)}
-        onChange={(value) => onChange({ secondsPerAnswer: Number(value) })}
-        options={SECONDS_OPTIONS.map((seconds) => ({
-          value: String(seconds),
-          label: `${seconds} с`,
-        }))}
-      />
-    ) : (
-      <SmallSelect
-        id={`${game.id}-difficulty`}
-        label="Складність"
-        value={settings.difficulty}
-        onChange={(value) => onChange({ difficulty: value as GameDifficulty })}
-        options={DIFFICULTY_OPTIONS}
-      />
-    )}
-    {game.timed && (
-      <div className="col-span-2">
-        <SmallSelect
-          id={`${game.id}-difficulty`}
-          label="Складність"
-          value={settings.difficulty}
-          onChange={(value) =>
-            onChange({ difficulty: value as GameDifficulty })
-          }
-          options={DIFFICULTY_OPTIONS}
-        />
-      </div>
-    )}
-  </div>
-);
-
-type SmallSelectProps = {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  options: { value: string; label: string }[];
-};
-
-const SmallSelect = ({
-  id,
-  label,
-  value,
-  onChange,
-  options,
-}: SmallSelectProps) => (
-  <div className="flex flex-col gap-1">
-    <label htmlFor={id} className="px-1 text-xs font-bold text-ink-muted">
-      {label}
-    </label>
-    <Select
-      id={id}
-      value={value}
-      onChange={(event) => onChange(event.target.value)}
-      className="bg-surface-card py-2 text-sm"
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </Select>
-  </div>
-);
-
 type SummaryBarProps = {
   /** «Назад» / «Далі» between the steps. */
   back: ReactNode;
   next: ReactNode;
-  kind: LessonKind;
-  topic: string;
   submitLabel: string;
 };
 
-/** Stays at the bottom: the step buttons, what is being made, and «Зберегти» from any step. */
-const SummaryBar = ({
-  back,
-  next,
-  kind,
-  topic,
-  submitLabel,
-}: SummaryBarProps) => (
+/** Stays at the bottom: the step buttons and «Зберегти» from any step. */
+const SummaryBar = ({ back, next, submitLabel }: SummaryBarProps) => (
   <div className="sticky bottom-4 z-10 flex items-center gap-3 rounded-full border-2 border-brand-200 bg-surface-card p-2.5">
     {back}
-    <ul
-      className="flex min-w-0 flex-1 items-center gap-5 px-3 text-sm font-bold text-ink"
-      aria-label="Підсумок"
-    >
-      <SummaryItem icon={kind === "homework" ? Backpack : Presentation}>
-        {kind === "homework" ? "Домашнє" : "Урок"}
-      </SummaryItem>
-      <SummaryItem icon={BookOpen}>{topic || "Без теми"}</SummaryItem>
-    </ul>
+    <span className="flex-1" />
     {next}
     <Button type="submit" className="shrink-0">
       {submitLabel}
@@ -2043,63 +1699,25 @@ const SummaryBar = ({
   </div>
 );
 
-const SummaryItem = ({
-  icon: Icon,
-  children,
-}: {
-  icon: LucideIcon;
-  children: ReactNode;
-}) => (
-  <li className="flex min-w-0 items-center gap-2">
-    <Icon
-      aria-hidden="true"
-      className="size-4 shrink-0 text-brand-600"
-      strokeWidth={2.5}
-    />
-    <span className="truncate">{children}</span>
-  </li>
-);
+type UnitLinkProps = { unitId: string; content?: UnitContent };
 
-type UnitSummaryProps = { unitId: string; content?: UnitContent };
-
-/** The chosen unit at a glance, or a nudge to fill it when it's empty. */
-const UnitSummary = ({ unitId, content }: UnitSummaryProps) => {
-  const empty =
+/** Under the unit's field: fill the empty unit, or change the filled one. */
+const UnitLink = ({ unitId, content }: UnitLinkProps) => {
+  const isEmpty =
     !content ||
     (content.vocabulary.length === 0 &&
       unitGrammars(content).length === 0 &&
       !content.phrases?.length);
-  if (empty) {
-    return (
-      <div className="text-sm text-ink-muted">
-        <p>
-          Юніт ще порожній: заповніть його раз, і наступні уроки з нього
-          збиратимуться самі.{" "}
-          <Link
-            href={`/teacher/units/${unitId}`}
-            target="_blank"
-            className="font-bold text-ink-brand underline-offset-4 hover:underline"
-          >
-            Заповнити юніт
-            <span className="sr-only"> (відкриється в новій вкладці)</span>
-          </Link>
-        </p>
-      </div>
-    );
-  }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-[20px] bg-brand-50 px-4 py-3">
-      <p className="font-bold text-ink">{content?.topic || "Юніт"}</p>
-      <Link
-        href={`/teacher/units/${unitId}`}
-        target="_blank"
-        className="text-sm font-bold text-ink-brand underline-offset-4 hover:underline"
-      >
-        Редагувати юніт
-        <span className="sr-only"> (відкриється в новій вкладці)</span>
-      </Link>
-    </div>
+    <Link
+      href={`/teacher/units/${unitId}`}
+      target="_blank"
+      className="self-start text-sm font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+    >
+      {isEmpty ? "Заповнити юніт" : "Редагувати юніт"}
+      <span className="sr-only"> (відкриється в новій вкладці)</span>
+    </Link>
   );
 };
 
@@ -2420,7 +2038,7 @@ const ActivitiesEditor = ({ activities, onChange }: ActivitiesEditorProps) => {
                 add();
               }
             }}
-            placeholder="Пісня Head, shoulders, knees and toes · Розкажи про свою кімнату"
+            placeholder="Наприклад: розкажи про свою кімнату"
             autoComplete="off"
           />
         </div>
@@ -2494,231 +2112,7 @@ const SectionPicker = ({
   </fieldset>
 );
 
-type SystemGrammarPickerProps = {
-  selected: string[];
-  onChange: (titles: string[]) => void;
-};
-
-/** Grammar the system has its own exercises for; works with or without a filled unit. */
-const SystemGrammarPicker = ({
-  selected,
-  onChange,
-}: SystemGrammarPickerProps) => {
-  const known = new Set(
-    grammarTopicsIn(selected.join(" · ")).map((topic) => topic.id),
-  );
-  return (
-    <div className="rounded-[18px] border-2 border-line p-4">
-      <PickerGroup
-        title="Теми системи"
-        selected={known.size}
-        total={GRAMMAR_TOPICS.length}
-      >
-        {GRAMMAR_TOPICS.map((topic) => {
-          const pressed = known.has(topic.id);
-          return (
-            <PickerChip
-              key={topic.id}
-              pressed={pressed}
-              onClick={() =>
-                onChange(
-                  pressed
-                    ? selected.filter(
-                        (title) => grammarTopicsIn(title)[0]?.id !== topic.id,
-                      )
-                    : [...selected, topic.title],
-                )
-              }
-            >
-              {topic.title}
-            </PickerChip>
-          );
-        })}
-      </PickerGroup>
-    </div>
-  );
-};
-
-/** Grammar and sentence games; the rest practise words. Used to alternate them in the plan. */
-const isSentenceGame = (id: GameId) =>
-  GAMES.find((game) => game.id === id)?.category === "sentences";
-
-/**
- * Words and grammar take turns, so children don't do four word games in a row.
- * Flashcards stay first: the words are learned before they are practised.
- */
-export const interleaveGames = (ids: GameId[]): GameId[] => {
-  const cards = ids.filter((id) => id === "flashcards");
-  const wordGames = ids.filter(
-    (id) => id !== "flashcards" && !isSentenceGame(id),
-  );
-  const sentenceGames = ids.filter((id) => isSentenceGame(id));
-  const mixed: GameId[] = [];
-  for (
-    let index = 0;
-    index < Math.max(wordGames.length, sentenceGames.length);
-    index += 1
-  ) {
-    const word = wordGames[index];
-    const sentence = sentenceGames[index];
-    if (word) mixed.push(word);
-    if (sentence) mixed.push(sentence);
-  }
-  return [...cards, ...mixed];
-};
-
-const moveItem = (ids: GameId[], from: number, to: number) => {
-  const next = [...ids];
-  const [item] = next.splice(from, 1);
-  if (item) next.splice(to, 0, item);
-  return next;
-};
-
-type LessonPlanProps = { gameIds: GameId[]; onChange: (ids: GameId[]) => void };
-
-/** The order children play in: numbered, movable, with one click to alternate words and grammar. */
-const LessonPlan = ({ gameIds, onChange }: LessonPlanProps) => {
-  // Dragging starts only from the handle, so selecting text in a row still works.
-  const [armed, setArmed] = useState<number | null>(null);
-  const [dragFrom, setDragFrom] = useState<number | null>(null);
-  const [dropAt, setDropAt] = useState<number | null>(null);
-  if (gameIds.length === 0) return null;
-  const endDrag = () => {
-    setArmed(null);
-    setDragFrom(null);
-    setDropAt(null);
-  };
-  const interleaved = interleaveGames(gameIds);
-  const alreadyMixed = interleaved.join() === gameIds.join();
-
-  return (
-    <section
-      aria-labelledby="lesson-plan-heading"
-      className="mt-7 rounded-[20px] bg-surface-muted p-5"
-    >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h3
-            id="lesson-plan-heading"
-            className="font-display text-lg font-bold text-ink"
-          >
-            План уроку
-          </h3>
-          <p className="text-sm text-ink-muted">
-            Діти пройдуть ігри саме в такому порядку. Перетягніть за ⠿ зліва або
-            переставте стрілками.
-          </p>
-        </div>
-        <Button
-          variant="secondary"
-          className="px-4 py-2 text-sm"
-          disabled={alreadyMixed}
-          onClick={() => onChange(interleaved)}
-        >
-          <Shuffle aria-hidden="true" className="size-4" strokeWidth={2.5} />
-          Чергувати слова й граматику
-        </Button>
-      </div>
-      <ol className="flex flex-col gap-2">
-        {gameIds.map((id, index) => {
-          const game = GAMES.find((item) => item.id === id);
-          const grammar = isSentenceGame(id);
-          return (
-            <li
-              key={id}
-              draggable={armed === index}
-              onDragStart={(event) => {
-                event.dataTransfer.effectAllowed = "move";
-                setDragFrom(index);
-              }}
-              onDragOver={(event) => {
-                if (dragFrom === null) return;
-                event.preventDefault();
-                if (dropAt !== index) setDropAt(index);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragFrom !== null && dragFrom !== index) {
-                  onChange(moveItem(gameIds, dragFrom, index));
-                }
-                endDrag();
-              }}
-              onDragEnd={endDrag}
-              className={cn(
-                "flex items-center gap-3 rounded-[14px] border-2 bg-surface-card py-2 pr-3 pl-1 transition-[opacity,border-color]",
-                dragFrom === index && "opacity-40",
-                dropAt === index && dragFrom !== index
-                  ? "border-brand-500 border-dashed"
-                  : "border-line",
-              )}
-            >
-              <span
-                aria-hidden="true"
-                title="Перетягніть, щоб змінити порядок"
-                onPointerDown={() => setArmed(index)}
-                onPointerUp={() => setArmed(null)}
-                className="flex h-9 w-7 shrink-0 cursor-grab items-center justify-center rounded-lg text-ink-subtle hover:bg-surface-muted hover:text-ink active:cursor-grabbing"
-              >
-                <GripVertical className="size-5" strokeWidth={2.5} />
-              </span>
-              <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand-600 font-display font-bold text-white tabular-nums">
-                {index + 1}
-              </span>
-              <span className="min-w-0 flex-1 font-bold text-ink">
-                {game?.title ?? id}
-              </span>
-              <Badge
-                tone={id === "flashcards" ? "sky" : grammar ? "lime" : "brand"}
-              >
-                {id === "flashcards"
-                  ? "Вчимо слова"
-                  : grammar
-                    ? "Граматика й речення"
-                    : "Слова"}
-              </Badge>
-              <button
-                type="button"
-                onClick={() => onChange(moveItem(gameIds, index, index - 1))}
-                disabled={index === 0}
-                aria-label={`Вище: ${game?.title ?? id}`}
-                className="flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus disabled:opacity-30"
-              >
-                <ArrowUp
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={2.5}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange(moveItem(gameIds, index, index + 1))}
-                disabled={index === gameIds.length - 1}
-                aria-label={`Нижче: ${game?.title ?? id}`}
-                className="flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-surface-muted hover:text-ink focus-visible:outline-none focus-visible:shadow-focus disabled:opacity-30"
-              >
-                <ArrowDown
-                  aria-hidden="true"
-                  className="size-4"
-                  strokeWidth={2.5}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={() => onChange(gameIds.filter((item) => item !== id))}
-                aria-label={`Прибрати з плану: ${game?.title ?? id}`}
-                className="flex size-9 items-center justify-center rounded-full text-ink-muted hover:bg-pink-100 hover:text-ink-danger focus-visible:outline-none focus-visible:shadow-focus"
-              >
-                <X aria-hidden="true" className="size-4" strokeWidth={2.5} />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
-  );
-};
-
-/** The look of the class slides. Only the Christmas deck is ready; the others are shown as coming soon. */
+/** The look of the class slides. Themes that are not drawn yet are shown as coming soon. */
 const PresentationThemePicker = ({
   value,
   onChange,

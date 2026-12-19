@@ -199,7 +199,7 @@ export const ScenarioPresenter = ({ lesson, stages: scenarioStages, classPlayers
 
   if (onCover) {
     return (
-      <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme}>
+      <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme} scene="cover">
         <CoverSlide lesson={lesson} />
         {!isPreview && <SlideEditor lesson={lesson} />}
       </LessonBoardShell>
@@ -208,7 +208,7 @@ export const ScenarioPresenter = ({ lesson, stages: scenarioStages, classPlayers
 
   // Every stage, games included, plays on the same festive card, so the class screen keeps one look and size.
   return (
-    <LessonBoardShell exit={exit} toolbar={toolbar} decorated={stage === "explain"} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme}>
+    <LessonBoardShell exit={exit} toolbar={toolbar} pattern={lesson.slides?.pattern} cardTone={lesson.slides?.card} theme={lesson.slides?.theme} scene={stage ?? "cover"}>
       {screen}
       {!isPreview && <SlideEditor lesson={lesson} />}
     </LessonBoardShell>

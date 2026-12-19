@@ -101,9 +101,6 @@ export const VideoQuizEditor = ({ value, onChange, error }: Props) => {
               seconds={value.end}
               onChange={(end) => onChange({ ...value, end })}
             />
-            <p className="pb-2 text-sm text-ink-muted">
-              Щоб показати лише шматок довгого відео.
-            </p>
           </div>
         </div>
         {videoId && (

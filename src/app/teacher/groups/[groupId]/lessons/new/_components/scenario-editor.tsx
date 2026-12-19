@@ -169,7 +169,7 @@ export const ScenarioEditor = ({
         stage="warmup"
         checked={draft.warmupOn}
         onToggle={() => onChange({ warmupOn: !draft.warmupOn })}
-        summary="Картки слів разом або пісня чи відео."
+        summary="Картки слів, пісня чи відео"
       >
         <ToggleLine
           id="scenario-flashcards"
@@ -204,8 +204,8 @@ export const ScenarioEditor = ({
           htmlFor="scenario-warmup-link"
           hint={
             materials.length === 0
-              ? "Спершу додайте посилання в кроці 4, тоді його можна обрати тут."
-              : "Відкриється кнопкою на екрані розминки."
+              ? "Спершу додайте посилання в кроці 4"
+              : undefined
           }
         >
           <Select
@@ -213,7 +213,6 @@ export const ScenarioEditor = ({
             value={linkStillThere ? draft.warmupLinkId : ""}
             onChange={(event) => onChange({ warmupLinkId: event.target.value })}
             disabled={materials.length === 0}
-            aria-describedby="scenario-warmup-link-hint"
           >
             <option value="">Без посилання</option>
             {materials.map((material) => (
@@ -229,7 +228,7 @@ export const ScenarioEditor = ({
         stage="song"
         checked={draft.songOn}
         onToggle={() => onChange({ songOn: !draft.songOn })}
-        summary="Слухаємо пісню й розбираємо слова та сленг: переклад при наведенні, гра «знайди слово»."
+        summary="Слухаємо й розбираємо слова"
       >
         <SongEditor
           draft={draft.song}
@@ -245,7 +244,7 @@ export const ScenarioEditor = ({
         stage="explain"
         checked={draft.explainOn}
         onToggle={() => onChange({ explainOn: !draft.explainOn })}
-        summary="Граматика з таблицею і сторінки книги з вашого PDF."
+        summary="Правило з таблицею і сторінки книги"
       >
         <ToggleLine
           id="scenario-grammar"
@@ -255,7 +254,7 @@ export const ScenarioEditor = ({
           label={
             hasGrammar
               ? "Картка граматики уроку"
-              : "Картка граматики (оберіть граматику в кроці 2)"
+              : "Картка граматики: спершу оберіть тему в кроці 2"
           }
         />
         <Field
@@ -263,8 +262,8 @@ export const ScenarioEditor = ({
           htmlFor="scenario-pages"
           hint={
             pages.length > 0
-              ? `Сторінки: ${pages.join(", ")}. На уроці ви відкриєте свій PDF, файл нікуди не завантажується.`
-              : "Наприклад 24, 26-27. Зберігаються лише номери, сам PDF ви відкриєте на уроці зі свого комп'ютера."
+              ? `Сторінки: ${pages.join(", ")}. PDF відкриєте на уроці`
+              : "PDF відкриєте на уроці зі свого комп’ютера"
           }
         >
           <TextInput
@@ -284,9 +283,7 @@ export const ScenarioEditor = ({
         <div className="min-w-0 flex-1">
           <p className="font-bold text-ink">Ігри</p>
           <p className="text-sm text-ink-muted">
-            {gameCount > 0
-              ? `${gameCount} з кроку 3, у тому ж порядку.`
-              : "Оберіть ігри в кроці 3."}
+            {gameCount > 0 ? `Обрано: ${gameCount}` : "Оберіть у кроці 3"}
           </p>
         </div>
       </li>
@@ -295,17 +292,13 @@ export const ScenarioEditor = ({
         stage="speaking"
         checked={draft.speakingOn}
         onToggle={() => onChange({ speakingOn: !draft.speakingOn })}
-        summary="Питання на екрані, ви відмічаєте, хто відповів. І діалог-ситуація, яку діти розігрують."
+        summary="Питання на екрані й діалог"
       >
         <QuestionsEditor
           questions={draft.questions}
           onChange={(questions) => onChange({ questions })}
         />
-        <Field
-          label="Ситуація для діалогу"
-          htmlFor="scenario-situation"
-          hint="Українською, коротко: де і хто говорить."
-        >
+        <Field label="Ситуація для діалогу" htmlFor="scenario-situation">
           <TextInput
             id="scenario-situation"
             value={draft.dialogueSituation}
@@ -315,13 +308,12 @@ export const ScenarioEditor = ({
             }
             autoComplete="off"
             placeholder="Ви на різдвяному ярмарку і вибираєте подарунок."
-            aria-describedby="scenario-situation-hint"
           />
         </Field>
         <Field
           label="Діалог"
           htmlFor="scenario-dialogue"
-          hint="Кожна репліка з нового рядка: «Ім'я: текст». На уроці репліки з'являються по одній."
+          hint="Кожна репліка з нового рядка"
         >
           <TextArea
             id="scenario-dialogue"
@@ -341,13 +333,9 @@ export const ScenarioEditor = ({
         stage="exit"
         checked={draft.exitOn}
         onToggle={() => onChange({ exitOn: !draft.exitOn })}
-        summary="Останнє коротке завдання перед «Bye!»."
+        summary="Коротке завдання на прощання"
       >
-        <Field
-          label="Завдання"
-          htmlFor="scenario-exit"
-          hint={`До ${EXIT_TASK_MAX_LENGTH} символів.`}
-        >
+        <Field label="Завдання" htmlFor="scenario-exit">
           <TextInput
             id="scenario-exit"
             value={draft.exitTask}
@@ -355,7 +343,6 @@ export const ScenarioEditor = ({
             onChange={(event) => onChange({ exitTask: event.target.value })}
             autoComplete="off"
             placeholder="Name three things in your kitchen."
-            aria-describedby="scenario-exit-hint"
           />
         </Field>
       </StageRow>
@@ -512,7 +499,7 @@ const QuestionsEditor = ({ questions, onChange }: QuestionsEditorProps) => {
       )}
       {questions.length === 0 && (
         <p id="scenario-question-hint" className="mb-2 text-sm text-ink-subtle">
-          Без питань етап не з’явиться на уроці.
+          Додайте хоча б одне питання
         </p>
       )}
       <div className="flex gap-2">
@@ -568,10 +555,7 @@ const MoreSongsList = ({ songs, onChange }: MoreSongsListProps) => {
 
   return (
     <div className="mt-4">
-      <p className="text-sm font-bold text-ink">Ще пісні на цьому слайді</p>
-      <p className="mb-2 text-sm text-ink-subtle">
-        Діти перемикають їх вкладками над текстом пісні.
-      </p>
+      <p className="mb-2 text-sm font-bold text-ink">Ще пісні</p>
       <ul className="flex flex-col gap-2">
         {songs.map((song, index) => (
           <li

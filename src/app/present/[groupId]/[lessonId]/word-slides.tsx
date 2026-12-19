@@ -11,6 +11,7 @@ import { groupLessonWords } from "@/lib/word-groups";
 import { parseLessonWords, type LessonWord } from "@/lib/word-progress";
 import { BOARD_BUTTON_PRIMARY } from "./lesson-board";
 import { SlideRibbon } from "./slide-ribbon";
+import { useIsFestive } from "./slide-theme";
 import { useSlideKeys } from "./use-slide-keys";
 
 type Topic = { id: string; title: string; words: LessonWord[] };
@@ -222,13 +223,17 @@ const WordIcon = ({ term, className }: { term: string; className?: string }) => 
  */
 const WordPicture = ({ term }: { term: string }) => {
   const image = useWordImage(term);
+  const isFestive = useIsFestive();
   return (
-    <div className="relative w-[20rem] shrink-0">
+    <div className={cn("relative shrink-0", isFestive ? "w-[20rem]" : "w-[24rem] -rotate-2")}>
       {image ? (
         <WordPhoto
           image={image}
           alt={term}
-          className="block aspect-auto max-h-[20rem] w-full rounded-[2rem] object-cover shadow-[0_5px_0_rgb(0_0_0/0.14)]"
+          className={cn(
+            "block aspect-auto w-full rounded-[2rem] object-cover",
+            isFestive ? "max-h-[20rem] shadow-[0_5px_0_rgb(0_0_0/0.14)]" : "max-h-[24rem] border-4 border-ink",
+          )}
         />
       ) : (
         <span className="grid aspect-[4/3] w-full place-items-center rounded-[2rem] bg-[linear-gradient(160deg,var(--color-brand-200)_0%,var(--color-brand-100)_55%,var(--color-brand-50)_100%)] shadow-[0_5px_0_rgb(0_0_0/0.14)]">

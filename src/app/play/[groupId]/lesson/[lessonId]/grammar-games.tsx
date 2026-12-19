@@ -180,7 +180,7 @@ export const GapSentence = ({
   return (
     <p
       lang="en"
-      className="mt-1 font-display text-4xl leading-snug font-bold text-ink"
+      className="mt-1 font-display text-2xl sm:text-4xl leading-snug font-bold text-ink"
     >
       {before}
       <span

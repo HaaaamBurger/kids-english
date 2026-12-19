@@ -99,11 +99,7 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
             placeholder="Jingle Bells"
           />
         </Field>
-        <Field
-          label="Посилання на YouTube"
-          htmlFor="scenario-song-url"
-          hint="Необов’язково: відео з’явиться поруч із текстом."
-        >
+        <Field label="Посилання на YouTube" htmlFor="scenario-song-url">
           <TextInput
             id="scenario-song-url"
             value={draft.url}
@@ -111,14 +107,13 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
             inputMode="url"
             autoComplete="off"
             placeholder="https://youtu.be/…"
-            aria-describedby="scenario-song-url-hint"
           />
         </Field>
       </div>
       <Field
         label="Текст пісні"
         htmlFor="scenario-song-lyrics"
-        hint={`Вставте текст сам (до ${SONG_LYRICS_MAX_LENGTH} символів). Порожній рядок — новий куплет.`}
+        hint="Порожній рядок — новий куплет"
       >
         <TextArea
           id="scenario-song-lyrics"
@@ -146,8 +141,8 @@ export const SongEditor = ({ draft, onChange }: SongEditorProps) => {
         </Button>
         <p className="text-sm text-ink-subtle">
           {draft.words.length > 0
-            ? `${draft.words.length} слів і фраз з перекладом. Перевірте їх нижче.`
-            : "ШІ перекладе кожне слово й позначить сленг. Без розбору етап не з’явиться."}
+            ? `${draft.words.length} слів і фраз, перевірте нижче`
+            : "Без розбору етап не з’явиться"}
         </p>
       </div>
       {ai.status === "error" && (

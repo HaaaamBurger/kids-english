@@ -63,6 +63,8 @@ type Settings = {
   worksheets: TeacherState["worksheets"];
   /** Video library: links and file addresses (published ones are also in shared_materials). */
   videos: TeacherState["videos"];
+  /** Saved listenings: texts, links and file addresses. */
+  listenings?: TeacherState["listenings"];
   /** When the teacher last opened her notifications. */
   notificationsSeenAt?: string;
   /** Notices she deleted from her bell. */
@@ -89,6 +91,7 @@ const SPECS: Spec<unknown>[] = [
         dictionaries: state.dictionaries,
         worksheets: state.worksheets,
         videos: state.videos,
+        listenings: state.listenings ?? [],
         notificationsSeenAt: state.notificationsSeenAt,
         dismissedNoticeIds: state.dismissedNoticeIds ?? [],
       },
@@ -412,6 +415,7 @@ export const loadState = async (
     dictionaries: settingsData.dictionaries ?? {},
     worksheets: settingsData.worksheets ?? [],
     videos: settingsData.videos ?? [],
+    listenings: settingsData.listenings ?? [],
     notificationsSeenAt:
       typeof settingsData.notificationsSeenAt === "string"
         ? settingsData.notificationsSeenAt

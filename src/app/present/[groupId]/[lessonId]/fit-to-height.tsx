@@ -55,9 +55,13 @@ export const FitToHeight = ({
     const mutationObserver = new MutationObserver(watchSlides);
     mutationObserver.observe(content, { childList: true });
     watchSlides();
+    // A slide stretched to the box keeps its own size when a web font arrives and the text grows, so no resize fires.
+    document.fonts.addEventListener("loadingdone", fit);
+    void document.fonts.ready.then(fit);
     return () => {
       resizeObserver.disconnect();
       mutationObserver.disconnect();
+      document.fonts.removeEventListener("loadingdone", fit);
     };
   }, [minScale]);
 

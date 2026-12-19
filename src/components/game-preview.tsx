@@ -212,6 +212,54 @@ const PREVIEWS: Record<GameId, () => ReactNode> = {
       </span>
     </div>
   ),
+  "grammar-path": () => (
+    <Row className="gap-1">
+      <Block tone="lime">💡</Block>
+      <Block>1</Block>
+      <Block>2</Block>
+      <Block>3</Block>
+      <Block tone="brand">⭐</Block>
+    </Row>
+  ),
+  "type-form": () => (
+    <Row className="text-[11px] font-extrabold text-ink">
+      <span>Dad</span>
+      <span className="rounded-md border-2 border-brand-300 bg-surface-card px-2 py-1">drin|</span>
+      <span>tea</span>
+    </Row>
+  ),
+  "fix-sentence": () => (
+    <div className="flex flex-col items-center gap-1.5">
+      <Row className="gap-0.5">
+        <Block>She</Block>
+        <Block className="line-through opacity-60">go</Block>
+        <Block>home</Block>
+      </Row>
+      <Block tone="lime">goes ✓</Block>
+    </div>
+  ),
+  "team-chests": () => (
+    <div className="grid grid-cols-4 gap-1">
+      {[1, 2, 3, 4, 5, 6, 7, 8].map((number) => (
+        <Block key={number} tone={number === 3 ? "lime" : "brand"}>
+          {number === 3 ? "✨" : number}
+        </Block>
+      ))}
+    </div>
+  ),
+  "listening-story": () => (
+    <Row className="gap-2">
+      <span className="flex size-10 items-center justify-center rounded-full bg-surface-card text-sky-700">
+        <Volume2 className="size-5" strokeWidth={2.25} />
+      </span>
+      <span className="flex flex-col items-center gap-1 text-[11px] font-extrabold text-ink">
+        <span className="text-2xl leading-none">🪁</span>
+        <Row className="gap-1">
+          a red <Block tone="ghost" className="w-9" />
+        </Row>
+      </span>
+    </Row>
+  ),
   "find-mistake": () => (
     <Row className="gap-0.5">
       <Block>She</Block>

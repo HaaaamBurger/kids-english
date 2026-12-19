@@ -11,7 +11,15 @@ import {
   type ScenarioDraft,
 } from "@/app/teacher/groups/[groupId]/lessons/new/_components/scenario-editor";
 import { cn } from "@/lib/cn";
-import { topicCoverKey, updateLesson, useTeacherState, type Lesson, type SlidePattern } from "@/lib/teacher-store";
+import {
+  DEFAULT_PRESENTATION_THEME,
+  PRESENTATION_THEMES,
+  topicCoverKey,
+  updateLesson,
+  useTeacherState,
+  type Lesson,
+  type SlidePattern,
+} from "@/lib/teacher-store";
 import { CHRISTMAS_THEME } from "./christmas-stickers";
 import { useTopicCoverPhoto } from "./cover-slide";
 import { isFestiveTheme, SLIDE_CARD_TONES, SLIDE_PATTERNS } from "./slide-patterns";
@@ -26,14 +34,21 @@ export const SlideEditor = ({ lesson }: { lesson: Lesson }) => {
   // On the page itself, not inside the slide card: the card contains its layout, which would pin «fixed» to it.
   if (!isClient) return null;
 
+  const isFestive = isFestiveTheme(lesson.slides?.theme);
+
   return createPortal(
-    <div style={isFestiveTheme(lesson.slides?.theme) ? CHRISTMAS_THEME : undefined}>
+    <div style={isFestive ? CHRISTMAS_THEME : undefined}>
       <button
         type="button"
         onClick={() => setIsOpen(true)}
         aria-label="Редагувати слайди"
         title="Редагувати слайди"
-        className="fixed top-6 right-6 z-40 grid size-14 place-items-center rounded-full border-2 border-white/30 bg-white/10 text-white backdrop-blur transition-[transform,background-color] hover:scale-105 hover:bg-white/20 focus-visible:outline-none focus-visible:shadow-focus active:scale-95"
+        className={cn(
+          "fixed top-6 right-6 z-40 grid size-14 place-items-center rounded-full transition-[transform,background-color] hover:scale-105 focus-visible:outline-none focus-visible:shadow-focus active:scale-95",
+          isFestive
+            ? "border-2 border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+            : "border-3 border-ink bg-cream text-ink hover:bg-lime-300",
+        )}
       >
         <Pencil aria-hidden="true" className="size-6" strokeWidth={2.5} />
       </button>
@@ -164,6 +179,7 @@ const moveWord = (lesson: Lesson, from: number, to: number) => {
 /** The cover: its title, the order of the words, its photo and the print of all slides. Saved at once. */
 const CoverEditor = ({ lesson }: { lesson: Lesson }) => {
   const [title, setTitle] = useState(lesson.slides?.title || lesson.topic);
+  const theme = lesson.slides?.theme;
   const saveTitle = () => saveSlides(lesson, { title: title.trim() || undefined });
 
   return (
@@ -217,10 +233,44 @@ const CoverEditor = ({ lesson }: { lesson: Lesson }) => {
       </div>
 
       <div className="flex flex-col gap-2">
+        <span className="text-sm font-bold text-ink-muted">Тема</span>
+        <div role="radiogroup" aria-label="Тема презентації" className="flex flex-wrap gap-2">
+          {PRESENTATION_THEMES.filter((item) => item.ready).map((item) => {
+            const isOn = (theme ?? DEFAULT_PRESENTATION_THEME) === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-checked={isOn}
+                onClick={() => saveSlides(lesson, { theme: item.id })}
+                className={cn(
+                  "flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-base font-bold focus-visible:outline-none focus-visible:shadow-focus",
+                  isOn ? "border-brand-600 text-ink" : "border-line-strong text-ink-muted hover:bg-surface-muted",
+                )}
+              >
+                <span aria-hidden="true">{item.emoji}</span>
+                {item.title}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {isFestiveTheme(theme) && <HolidayPaperFields lesson={lesson} />}
+      <CoverPhotoField lesson={lesson} />
+    </div>
+  );
+};
+
+/** The holiday slide's paper: its colour and print. The brand slides have their own colours, so they don't offer it. */
+const HolidayPaperFields = ({ lesson }: { lesson: Lesson }) => (
+    <>
+      <div className="flex flex-col gap-2">
         <span className="text-sm font-bold text-ink-muted">Колір картки</span>
         <div role="radiogroup" aria-label="Колір картки" className="flex flex-wrap gap-2">
           {SLIDE_CARD_TONES.map((tone) => {
-            const isOn = (lesson.slides?.card ?? "blush") === tone.id;
+            const isOn = (lesson.slides?.card ?? "cream") === tone.id;
             return (
               <button
                 key={tone.id}
@@ -260,7 +310,7 @@ const CoverEditor = ({ lesson }: { lesson: Lesson }) => {
               >
                 <span
                   aria-hidden="true"
-                  className="size-7 rounded-full border border-line bg-[#f9dcd2]"
+                  className="size-7 rounded-full border border-line bg-brand-100"
                   style={{ ...pattern.style, backgroundSize: "40px 40px" }}
                 />
                 {pattern.title}
@@ -269,7 +319,5 @@ const CoverEditor = ({ lesson }: { lesson: Lesson }) => {
           })}
         </div>
       </div>
-      <CoverPhotoField lesson={lesson} />
-    </div>
-  );
-};
+    </>
+);

@@ -3,12 +3,14 @@
 import { Asterisk, Sparkles } from "@/components/hero-doodles";
 import { findGame } from "@/lib/catalog/games";
 import { formatDueDate } from "@/lib/due-date";
+import Image from "next/image";
 import { Check, GraduationCap } from "lucide-react";
 import { useState } from "react";
 import { giveWordsToKids, groupDictionary, lessonAllWords, lessonFolderTitle } from "@/lib/group-dictionary";
 import { saveDictionary, useTeacherState, type Lesson } from "@/lib/teacher-store";
 import { BOARD_BUTTON_PRIMARY } from "./lesson-board";
 import { SlideCard } from "./slide-card";
+import { useIsFestive } from "./slide-theme";
 
 const sameTopic = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
@@ -32,13 +34,18 @@ const homeworkFor = (lesson: Lesson, lessons: Lesson[]): Lesson | undefined => {
 export const WellDoneSlide = ({ lesson }: { lesson: Lesson }) => {
   const { lessons } = useTeacherState();
   const homework = homeworkFor(lesson, lessons);
+  const isFestive = useIsFestive();
 
   return (
     <section aria-labelledby="well-done-title" className="grid flex-1 items-center gap-10 grid-cols-[minmax(0,1fr)_minmax(0,34rem)]">
       <div className="relative flex flex-col items-start gap-4">
-        <p aria-hidden="true" className="text-6xl">
-          🎉
-        </p>
+        {isFestive ? (
+          <p aria-hidden="true" className="text-6xl">
+            🎉
+          </p>
+        ) : (
+          <Image src="/mascot/poses/yay-outline.png" alt="" width={897} height={926} className="h-64 w-auto" />
+        )}
         <h1
           id="well-done-title"
           lang="en"
@@ -51,8 +58,12 @@ export const WellDoneSlide = ({ lesson }: { lesson: Lesson }) => {
         <p lang="en" className="rounded-full bg-brand-100 px-5 py-2 text-2xl font-bold text-brand-700">
           {lesson.topic}
         </p>
-        <Sparkles className="-top-2 left-28 size-16 text-lime-500" />
-        <Asterisk className="right-6 -bottom-6 size-14 rotate-12 text-brand-300" />
+        {isFestive && (
+          <>
+            <Sparkles className="-top-2 left-28 size-16 text-lime-500" />
+            <Asterisk className="right-6 -bottom-6 size-14 rotate-12 text-brand-300" />
+          </>
+        )}
       </div>
 
       <div className="flex flex-col gap-5">

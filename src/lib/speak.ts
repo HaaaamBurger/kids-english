@@ -162,17 +162,39 @@ const currentVoice = () => {
   return voices.find((voice) => voice.voiceURI === chosen) ?? voices[0];
 };
 
-/** Reads an English word aloud, gently and a little slower. Does nothing where speech isn't available. */
-/** `onEnd` runs when this text has been read out (not when another text interrupts it). */
-export const speakEnglish = (text: string, onEnd?: () => void) => {
+const SPEAK_RATE = 0.88;
+const SPEAK_PITCH = 1.05;
+
+export const canSpeak = () => typeof window !== "undefined" && "speechSynthesis" in window;
+
+export const stopSpeaking = () => {
+  spokenNow.utterance = null;
+  if (canSpeak()) window.speechSynthesis.cancel();
+};
+
+/** Chrome may garbage-collect a phrase while it's being read, and then its `onend` never comes. */
+const spokenNow: { utterance: SpeechSynthesisUtterance | null } = { utterance: null };
+
+type SpeakOptions = { rate?: number; pitch?: number };
+
+/**
+ * Reads an English word aloud, gently and a little slower. Does nothing where speech isn't available.
+ * `onEnd` runs when this text has been read out (not when another text interrupts it).
+ */
+export const speakEnglish = (
+  text: string,
+  onEnd?: () => void,
+  { rate = SPEAK_RATE, pitch = SPEAK_PITCH }: SpeakOptions = {},
+) => {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = currentVoice();
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? "en-GB";
-  utterance.rate = 0.88;
-  utterance.pitch = 1.05;
+  utterance.rate = rate;
+  utterance.pitch = pitch;
   if (onEnd) utterance.onend = onEnd;
+  spokenNow.utterance = utterance;
   window.speechSynthesis.speak(utterance);
 };

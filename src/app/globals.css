@@ -77,6 +77,14 @@
     var(--font-comfortaa), var(--font-nunito), ui-rounded, sans-serif;
 }
 
+/* Static: the slides read these as variables, so they must be in the CSS even without a utility class. */
+@theme static {
+  /* The brandbook's poster colours, for the class slides: big fills with ink text on them. */
+  --color-lavender: #c9b6ff;
+  --color-poster-pink: #ff7ab8;
+  --color-poster-peach: #ffb27a;
+}
+
 html {
   /* Keeps focused fields clear of the sticky summary bar (WCAG 2.4.11). */
   scroll-padding-bottom: 7rem;
@@ -118,7 +126,8 @@ body {
     margin-block: 6px;
     max-height: 20rem;
     padding: 6px;
-    border: 2px solid var(--color-line-strong);
+    border: 3px solid var(--color-brand-300);
+    border-bottom-width: 6px;
     border-radius: 20px;
     background: var(--color-surface-card);
   }
@@ -129,7 +138,8 @@ body {
     gap: 8px;
     padding: 10px 14px;
     border-radius: 14px;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-weight: 700;
     color: var(--color-ink);
     cursor: pointer;
   }

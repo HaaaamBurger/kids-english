@@ -21,6 +21,11 @@ export type GameId =
   | "story-order"
   | "listen-and-choose"
   | "listen-and-build"
+  | "listening-story"
+  | "grammar-path"
+  | "type-form"
+  | "fix-sentence"
+  | "team-chests"
   | "video-quiz"
   | "stand-sit"
   | "crocodile"
@@ -62,7 +67,7 @@ export const GAMES: Game[] = [
     skill: "words",
     title: "Картки",
     description:
-      "Як у Quizlet: слово з одного боку, переклад з іншого. Перевертаєш і кажеш «Знаю» чи «Ще вчу».",
+      "Слово ↔ переклад: «Знаю» чи «Ще вчу»",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -73,7 +78,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Квіз",
-    description: "Картинка або слово і 3–4 кубики з варіантами.",
+    description: "Обрати правильний варіант із 3–4",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -83,7 +88,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Знайди пару",
-    description: "Перевертаєш кубики: слово ↔ переклад.",
+    description: "Знайти пари: слово ↔ переклад",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -94,7 +99,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Перетягни до перекладу",
-    description: "Слова-кубики зверху, переклади знизу: перетягни кожне слово до свого перекладу.",
+    description: "Перетягнути слова до перекладів",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -105,7 +110,18 @@ export const GAMES: Game[] = [
     skill: "words",
     title: "Драбинки й гірки",
     description:
-      "Настільна гра на уроці: відповідаєш правильно — кидаєш кубик. Драбинки піднімають, гірки повертають назад.",
+      "Правильна відповідь — кидок кубика",
+    hasLiveMode: true,
+    liveOnly: true,
+    comingLater: false,
+  },
+  {
+    id: "team-chests",
+    category: "words",
+    skill: "words",
+    title: "Командні скрині",
+    description:
+      "2–4 команди відкривають скрині з призами",
     hasLiveMode: true,
     liveOnly: true,
     comingLater: false,
@@ -116,7 +132,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Підлога — лава",
-    description: "Слово з фото, а внизу кубики над лавою: встигни стрибнути на правильний переклад.",
+    description: "Стрибнути на правильний переклад, поки не піднялась лава",
     timed: true,
     hasLiveMode: true,
     liveOnly: false,
@@ -127,7 +143,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Збери слово",
-    description: "Скласти слово з літер-кубиків.",
+    description: "Скласти слово з літер",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -139,7 +155,7 @@ export const GAMES: Game[] = [
     skill: "grammar",
     title: "Обери форму",
     description:
-      "Граматика з системи: речення з пропуском і 3 варіанти. She ___ a book now.",
+      "Обрати одне з трьох: She ___ a book now",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -151,7 +167,7 @@ export const GAMES: Game[] = [
     skill: "grammar",
     title: "Збери речення",
     description:
-      "Граматика з системи: кубики-слова розсипані, треба скласти речення.",
+      "Скласти речення з кубиків-слів",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -163,7 +179,7 @@ export const GAMES: Game[] = [
     skill: "words",
     title: "Напиши слово",
     description:
-      "Бачиш переклад — сам пишеш англійське слово. Риски підказують, скільки літер.",
+      "Написати слово за перекладом",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -175,7 +191,38 @@ export const GAMES: Game[] = [
     skill: "grammar",
     title: "Напиши речення",
     description:
-      "Слова розсипані: there · an · apple · is. Дитина сама пише речення в правильному порядку.",
+      "Написати речення з розсипаних слів",
+    hasLiveMode: false,
+    liveOnly: false,
+    comingLater: false,
+  },
+  {
+    id: "grammar-path",
+    category: "sentences",
+    skill: "grammar",
+    title: "Граматична стежка",
+    description:
+      "Міні-урок: правило й чотири вправи від легкої до складної",
+    hasLiveMode: false,
+    liveOnly: false,
+    comingLater: false,
+  },
+  {
+    id: "type-form",
+    category: "sentences",
+    skill: "grammar",
+    title: "Впиши форму",
+    description: "Написати форму самому: My dad ___ (drink) coffee",
+    hasLiveMode: false,
+    liveOnly: false,
+    comingLater: false,
+  },
+  {
+    id: "fix-sentence",
+    category: "sentences",
+    skill: "grammar",
+    title: "Виправ речення",
+    description: "Знайти помилку й написати правильно",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -186,7 +233,7 @@ export const GAMES: Game[] = [
     skill: "grammar",
     title: "Знайди помилку",
     description:
-      "Граматика з системи: в реченні одне слово неправильне, треба його знайти.",
+      "Знайти неправильне слово в реченні",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -196,7 +243,7 @@ export const GAMES: Game[] = [
     category: "words",
     skill: "words",
     title: "Правда чи ні",
-    description: "«star — зірка?» Дитина каже: правда чи ні.",
+    description: "«star — зірка?» Правда чи ні",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -222,12 +269,23 @@ export const GAMES: Game[] = [
     comingLater: true,
   },
   {
+    id: "listening-story",
+    category: "listening",
+    skill: "listening",
+    title: "Аудіювання з картинками",
+    description:
+      "Послухати й вставити слова під картинки",
+    hasLiveMode: false,
+    liveOnly: false,
+    comingLater: false,
+  },
+  {
     id: "listen-and-choose",
     deviceAnswers: true,
     category: "listening",
     skill: "listening",
     title: "Послухай і обери",
-    description: "Браузер озвучує слово чи фразу, треба обрати правильне.",
+    description: "Почути слово й обрати правильне",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -237,7 +295,7 @@ export const GAMES: Game[] = [
     category: "listening",
     skill: "listening",
     title: "Почуй і збери",
-    description: "Почув слово, склади його з літер-кубиків.",
+    description: "Почути слово й скласти з літер",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -249,7 +307,7 @@ export const GAMES: Game[] = [
     skill: "listening",
     title: "Дивись і відповідай",
     description:
-      "YouTube-відео: зупинки з питаннями, питання після відео і текст з пропущеними словами.",
+      "YouTube-відео з питаннями",
     hasLiveMode: false,
     liveOnly: false,
     comingLater: false,
@@ -259,7 +317,7 @@ export const GAMES: Game[] = [
     category: "movement",
     skill: "listening",
     title: "Руханка: встань — сядь",
-    description: "Слово з фото і переклад: правильно — всі встають, ні — сідають. Розминка без балів.",
+    description: "Правильний переклад — встали, ні — сіли",
     hasLiveMode: true,
     liveOnly: true,
     comingLater: false,
@@ -270,7 +328,7 @@ export const GAMES: Game[] = [
     category: "movement",
     skill: "speaking",
     title: "Крокодил",
-    description: "Одна дитина бачить слово з фото й показує його без слів, решта вгадує англійською.",
+    description: "Показати слово без слів, клас вгадує",
     hasLiveMode: true,
     liveOnly: true,
     comingLater: false,
@@ -281,7 +339,7 @@ export const GAMES: Game[] = [
     category: "movement",
     skill: "speaking",
     title: "Еліас",
-    description: "Дитина пояснює слово англійською, не називаючи його, клас вгадує. Хвилина на гравця. З пристроями слово бачить лише вибрана дитина.",
+    description: "Пояснити слово англійською за хвилину",
     hasLiveMode: true,
     liveOnly: true,
     comingLater: false,
@@ -291,7 +349,7 @@ export const GAMES: Game[] = [
     category: "movement",
     skill: "speaking",
     title: "Бомба зі словами",
-    description: "Бомба йде по колу: назви слово з теми й передай. У кого вибухне — міні-завдання.",
+    description: "Назвати слово й передати бомбу",
     hasLiveMode: false,
     liveOnly: true,
     comingLater: false,
@@ -302,6 +360,10 @@ export const GAMES: Game[] = [
 export const PLAYABLE_GAME_IDS: GameId[] = GAMES.filter(
   (game) => !game.comingLater,
 ).map((game) => game.id);
+
+/** These bring their own content, so the lesson needs no words for them. */
+const OWN_CONTENT_GAMES: GameId[] = ["video-quiz", "listening-story"];
+export const needsLessonWords = (id: GameId) => !OWN_CONTENT_GAMES.includes(id);
 
 export const findGame = (id: GameId) => GAMES.find((game) => game.id === id);
 
