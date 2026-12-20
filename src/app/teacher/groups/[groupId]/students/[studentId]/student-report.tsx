@@ -114,8 +114,8 @@ export const StudentReport = () => {
               ? dayFormatter.format(new Date(last.finishedAt))
               : "Ще не грали"}
           </Stat>
-          <Stat as="li" icon="🔥" label={`Днів поспіль · рекорд ${best}`}>
-            {streak} {plural(streak, "день", "дні", "днів")}
+          <Stat as="li" icon="📚" label="Слів вивчено">
+            {understands.length} з {words.length}
           </Stat>
           <Stat as="li" icon="⏱️" label="В середньому за раз">
             {average === null ? "Ще немає даних" : formatDuration(average)}
