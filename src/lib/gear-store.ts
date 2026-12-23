@@ -2,13 +2,12 @@
 
 /*
   What a child wears, which chests they have already opened, their upgrades and the swaps they offered.
-  Kept in this browser only until there's a database: losing it just undresses Kubik
-  or shows the "new cards" popup again.
+  Saved on the backend with the child's results (one JSON per child), so every device of theirs sees it.
 */
 
-import { useSyncExternalStore } from "react";
 import { GEAR_SLOTS, findGearItem, type GearItemId, type GearSlot } from "./gear-cards";
 import type { GearUpgrade } from "./gear-upgrades";
+import { readTeacherState, setGearState, useTeacherState } from "./teacher-store";
 
 export type Outfit = Partial<Record<GearSlot, GearItemId>>;
 
@@ -30,9 +29,9 @@ type GearState = {
 };
 
 const EMPTY: GearState = { outfit: {}, seenLessonIds: [], offers: [], upgrades: [], testChests: [] };
-const CHANGE_EVENT = "kids-english.gear-change";
 
-const keyFor = (studentId: string) => `kids-english.gear.${studentId}`;
+/** Where gear lived before the backend; read once to carry it over. */
+const legacyKeyFor = (studentId: string) => `kids-english.gear.${studentId}`;
 
 const parseOutfit = (raw: unknown): Outfit => {
   if (typeof raw !== "object" || raw === null) return {};
@@ -64,65 +63,55 @@ const parseUpgrades = (raw: unknown): GearUpgrade[] =>
       )
     : [];
 
-const parseState = (raw: string | null): GearState => {
-  if (!raw) return EMPTY;
-  const parsed: unknown = JSON.parse(raw);
-  if (typeof parsed !== "object" || parsed === null) return EMPTY;
+const onlyStrings = (raw: unknown) =>
+  Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
 
-  const record = parsed as Record<string, unknown>;
-  const seen = Array.isArray(record.seenLessonIds) ? record.seenLessonIds : [];
-  const testChests = Array.isArray(record.testChests) ? record.testChests : [];
+const parseState = (raw: unknown): GearState => {
+  if (typeof raw !== "object" || raw === null) return EMPTY;
+
+  const record = raw as Record<string, unknown>;
   return {
     outfit: parseOutfit(record.outfit),
-    seenLessonIds: seen.filter((id): id is string => typeof id === "string"),
+    seenLessonIds: onlyStrings(record.seenLessonIds),
     offers: parseOffers(record.offers),
     upgrades: parseUpgrades(record.upgrades),
-    testChests: testChests.filter((key): key is string => typeof key === "string"),
+    testChests: onlyStrings(record.testChests),
   };
 };
 
-const cache = new Map<string, { raw: string | null; state: GearState }>();
+/** The same saved object always gives the same parsed state, so screens don't re-render for nothing. */
+const parsed = new WeakMap<object, GearState>();
 
-const readGearState = (studentId: string): GearState => {
+const toGearState = (raw: unknown): GearState => {
+  if (typeof raw !== "object" || raw === null) return EMPTY;
+  const cached = parsed.get(raw) ?? parseState(raw);
+  parsed.set(raw, cached);
+  return cached;
+};
+
+const readGearState = (studentId: string) => toGearState(readTeacherState().gearStates?.[studentId]);
+
+export const useGearState = (studentId: string) => toGearState(useTeacherState().gearStates?.[studentId]);
+
+const writeGearState = (studentId: string, change: (state: GearState) => GearState) =>
+  setGearState(studentId, change(readGearState(studentId)));
+
+const readLegacyGear = (studentId: string) => {
   try {
-    const raw = window.localStorage.getItem(keyFor(studentId));
-    const cached = cache.get(studentId);
-    if (cached && cached.raw === raw) return cached.state;
-
-    const state = parseState(raw);
-    cache.set(studentId, { raw, state });
-    return state;
+    const raw = window.localStorage.getItem(legacyKeyFor(studentId));
+    return raw ? (JSON.parse(raw) as unknown) : null;
   } catch {
-    return EMPTY;
+    return null;
   }
 };
 
-const writeGearState = (studentId: string, change: (state: GearState) => GearState) => {
-  try {
-    const next = change(readGearState(studentId));
-    window.localStorage.setItem(keyFor(studentId), JSON.stringify(next));
-  } catch {
-    // Storage blocked: the change lives until the page reloads.
-  }
-
-  window.dispatchEvent(new Event(CHANGE_EVENT));
+/** Once, on the child's device: gear kept in this browser before the backend moves to the backend. */
+export const importLegacyGear = (studentId: string) => {
+  const legacy = readLegacyGear(studentId);
+  if (legacy === null) return;
+  if (!readTeacherState().gearStates?.[studentId]) setGearState(studentId, parseState(legacy));
+  window.localStorage.removeItem(legacyKeyFor(studentId));
 };
-
-const subscribe = (onChange: () => void) => {
-  window.addEventListener(CHANGE_EVENT, onChange);
-  window.addEventListener("storage", onChange);
-  return () => {
-    window.removeEventListener(CHANGE_EVENT, onChange);
-    window.removeEventListener("storage", onChange);
-  };
-};
-
-export const useGearState = (studentId: string) =>
-  useSyncExternalStore(
-    subscribe,
-    () => readGearState(studentId),
-    () => EMPTY,
-  );
 
 export const wearItem = (studentId: string, slot: GearSlot, itemId: GearItemId | null) =>
   writeGearState(studentId, (state) => {

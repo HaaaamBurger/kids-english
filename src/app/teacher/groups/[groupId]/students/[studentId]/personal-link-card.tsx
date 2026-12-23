@@ -1,12 +1,10 @@
 "use client";
 
-import { Copy, ExternalLink, Gift, Link2, RefreshCw } from "lucide-react";
+import { Copy, Link2, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/lib/auth-session";
-import { giveTestChests, useGearState } from "@/lib/gear-store";
-import { writeStudentSession } from "@/lib/student-session";
 import { personalLinkFor, renewStudentLink } from "@/lib/student-links";
 import type { Student } from "@/lib/teacher-store";
 
@@ -18,7 +16,6 @@ export const PersonalLinkCard = ({ student }: { student: Student }) => {
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
 
-  if (auth.status === "local") return <LocalWorldCard student={student} />;
   if (auth.status !== "teacher") return null;
   const link = student.linkToken ? personalLinkFor(student.linkToken) : "";
 
@@ -123,48 +120,6 @@ export const PersonalLinkCard = ({ student }: { student: Student }) => {
           {error}
         </p>
       )}
-    </Card>
-  );
-};
-
-/**
- * Without the database there are no personal links: the child's world lives in this browser only,
- * so the teacher opens it right here as that child.
- */
-const LocalWorldCard = ({ student }: { student: Student }) => {
-  const { testChests, seenLessonIds } = useGearState(student.id);
-  const unopenedTests = testChests.filter((key) => !seenLessonIds.includes(key)).length;
-
-  const openWorld = () => {
-    writeStudentSession(student.groupId, student.id);
-    window.open(`/play/${student.groupId}`, "_blank", "noopener");
-  };
-
-  return (
-    <Card className="p-6">
-      <h2 className="flex items-center gap-2 font-display text-xl font-bold text-ink">
-        <Link2 aria-hidden="true" className="size-5 text-brand-700" strokeWidth={2.25} />
-        Світ учня
-      </h2>
-      <p className="mt-1 text-sm text-ink-muted">
-        База не підключена, тому особистих посилань немає. Світ дитини відкривається лише в цьому
-        браузері.
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
-        <Button className="px-4 py-2 text-sm" onClick={openWorld}>
-          <ExternalLink aria-hidden="true" className="size-4" strokeWidth={2.25} />
-          Відкрити світ: {student.name}
-        </Button>
-        <Button variant="secondary" className="px-4 py-2 text-sm" onClick={() => giveTestChests(student.id)}>
-          <Gift aria-hidden="true" className="size-4" strokeWidth={2.25} />
-          Дати 3 тестові скрині
-        </Button>
-        {unopenedTests > 0 && (
-          <p role="status" className="text-sm font-bold text-ink-success">
-            Скринь чекає у світі дитини: {unopenedTests}
-          </p>
-        )}
-      </div>
     </Card>
   );
 };

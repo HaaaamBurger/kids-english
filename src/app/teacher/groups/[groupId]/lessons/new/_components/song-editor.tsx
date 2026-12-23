@@ -5,14 +5,17 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextArea, TextInput } from "@/components/ui/field";
 import { cn } from "@/lib/cn";
+import { buildSongGlossary } from "@/lib/backend/assistant-api";
+import {
+  assistantErrorMessage,
+  SONG_WORDS_ERROR_TEXTS,
+} from "@/lib/backend/assistant-errors";
+import type { SongWordsRequest } from "@/lib/backend/assistant-types";
 import {
   SONG_LYRICS_MAX_LENGTH,
   SONG_TITLE_MAX_LENGTH,
-  SongWordsSchema,
   type SongWord,
-  type SongWordsRequest,
 } from "@/lib/song";
-import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
 
 export type SongDraft = {
   title: string;
@@ -38,28 +41,9 @@ const fetchSongWords = async (
   request: SongWordsRequest,
 ): Promise<{ words: SongWord[] } | { error: string }> => {
   try {
-    const response = await fetch("/api/song-words", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(await teacherAuthHeaders()),
-      },
-      body: JSON.stringify(request),
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      const message =
-        body && typeof body === "object" && "error" in body
-          ? String(body.error)
-          : null;
-      return { error: message ?? `Помилка сервера (${response.status}).` };
-    }
-    const parsed = SongWordsSchema.safeParse(body);
-    return parsed.success
-      ? parsed.data
-      : { error: "ШІ повернув незрозумілу відповідь. Спробуйте ще раз." };
-  } catch {
-    return { error: "Немає зв’язку із сервером. Спробуйте ще раз." };
+    return await buildSongGlossary(request);
+  } catch (error) {
+    return { error: assistantErrorMessage(error, SONG_WORDS_ERROR_TEXTS) };
   }
 };
 

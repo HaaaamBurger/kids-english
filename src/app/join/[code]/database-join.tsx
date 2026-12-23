@@ -5,10 +5,12 @@ import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { GroupAvatar } from "@/components/group-avatar";
 import { WorldBackdrop } from "@/components/world-backdrop";
-import { childAccessToken, reloadChild } from "@/lib/auth-session";
+import { reloadSession } from "@/lib/auth-session";
+import { fetchInvite, joinGroup } from "@/lib/backend/enrollment-api";
 import { STUDENT_AVATAR_PRESETS as STUDENT_AVATARS } from "@/lib/catalog/avatars";
 import { cn } from "@/lib/cn";
 import type { GroupAvatarChoice } from "@/lib/teacher-store";
+import { JOIN_ERRORS, joinErrorMessage } from "./join-errors";
 
 const NAME_MAX = 20;
 
@@ -20,7 +22,7 @@ type GroupInfo = {
 type Joined = { groupId: string; linkToken: string };
 
 /**
- * Joining a group with its invite code when the database is on: a new child types a name,
+ * Joining a group with its invite code when the backend is on: a new child types a name,
  * picks a hero, and gets a personal link to keep. Children who were here before use that link.
  */
 export const DatabaseJoin = () => {
@@ -39,14 +41,9 @@ export const DatabaseJoin = () => {
 
   useEffect(() => {
     let cancelled = false;
-    fetch(`/api/join?code=${encodeURIComponent(code)}`)
-      .then(async (response) => {
-        if (cancelled) return;
-        if (!response.ok) {
-          setMissing(true);
-          return;
-        }
-        setGroup((await response.json()) as GroupInfo);
+    fetchInvite(code)
+      .then((invite) => {
+        if (!cancelled) setGroup(invite as GroupInfo);
       })
       .catch(() => {
         if (!cancelled) setMissing(true);
@@ -60,47 +57,18 @@ export const DatabaseJoin = () => {
     event.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setError("Напиши, як тебе звати");
+      setError(JOIN_ERRORS.nameRequired);
       document.getElementById("student-name")?.focus();
       return;
     }
     setBusy(true);
     setError("");
     try {
-      const token = await childAccessToken();
-      const response = await fetch("/api/join", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ code, name: trimmed, avatarId }),
-      });
-      const data: unknown = await response.json().catch(() => null);
-      const result =
-        data && typeof data === "object"
-          ? (data as Record<string, unknown>)
-          : {};
-      if (
-        !response.ok ||
-        typeof result.linkToken !== "string" ||
-        typeof result.groupId !== "string"
-      ) {
-        setError(
-          typeof result.error === "string"
-            ? result.error
-            : "Не вийшло. Спробуй ще раз.",
-        );
-        return;
-      }
-      await reloadChild();
-      setJoined({ groupId: result.groupId, linkToken: result.linkToken });
+      const joinedGroup = await joinGroup({ code, name: trimmed, avatarId });
+      await reloadSession();
+      setJoined(joinedGroup);
     } catch (problem) {
-      setError(
-        problem instanceof Error && problem.message === "teacher-signed-in"
-          ? "У цьому браузері увійшла вчителька. Відкрий посилання в іншому браузері або в режимі інкогніто."
-          : "Не вийшло. Спробуй ще раз.",
-      );
+      setError(joinErrorMessage(problem));
     } finally {
       setBusy(false);
     }

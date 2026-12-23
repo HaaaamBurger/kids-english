@@ -81,7 +81,7 @@ export const AddVideoDialog = ({
     try {
       const id = crypto.randomUUID();
       const stored =
-        source === "file" && file ? await storeVideoFile(file, id) : { url: link.trim() };
+        source === "file" && file ? await storeVideoFile(file) : { url: link.trim() };
       const video = saveVideo({
         id,
         title: title.trim(),
@@ -109,7 +109,7 @@ export const AddVideoDialog = ({
     }
     setBusy(true);
     try {
-      await publishVideo(saved);
+      await publishVideo();
       saveVideo({ ...saved, publishedAt: new Date().toISOString() });
       close();
       onDone("Відео опубліковано");

@@ -14,21 +14,18 @@
       "port": 3100
     },
     {
-      "name": "kids-english-local",
+      "name": "kids-english-backend",
       "runtimeExecutable": "env",
       "runtimeArgs": [
-        "NEXT_PUBLIC_SUPABASE_URL=",
-        "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=",
+        "PATH=/home/oleksandr/.nvm/versions/node/v24.19.0/bin:/usr/local/bin:/usr/bin:/bin",
+        "BACKEND_URL=http://localhost:8080",
         "npx",
         "next",
         "dev",
-        "--hostname",
-        "127.0.0.1",
         "--port",
-        "3101"
+        "3102"
       ],
-      "port": 3101,
-      "url": "http://127.0.0.1:3101"
+      "port": 3102
     }
   ]
 }

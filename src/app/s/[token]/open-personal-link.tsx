@@ -3,7 +3,10 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { WorldBackdrop } from "@/components/world-backdrop";
-import { childAccessToken, reloadChild } from "@/lib/auth-session";
+import { reloadSession } from "@/lib/auth-session";
+import { BackendError } from "@/lib/backend/backend-client";
+import { BACKEND_ERROR_CODES } from "@/lib/backend/backend-config";
+import { claimPersonalLink } from "@/lib/backend/enrollment-api";
 
 /** /s/<token>: ties this device to the child and opens their world. */
 export const OpenPersonalLink = () => {
@@ -15,38 +18,11 @@ export const OpenPersonalLink = () => {
     let cancelled = false;
     const open = async () => {
       try {
-        const access = await childAccessToken();
-        const response = await fetch("/api/claim", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${access}`,
-          },
-          body: JSON.stringify({ token }),
-        });
-        const data: unknown = await response.json().catch(() => null);
-        const result =
-          data && typeof data === "object"
-            ? (data as Record<string, unknown>)
-            : {};
-        if (!response.ok || typeof result.groupId !== "string") {
-          if (!cancelled)
-            setProblem(
-              typeof result.error === "string"
-                ? result.error
-                : "Не вийшло відкрити посилання.",
-            );
-          return;
-        }
-        await reloadChild();
-        if (!cancelled) router.replace(`/play/${result.groupId}`);
+        const { groupId } = await claimPersonalLink(token);
+        await reloadSession();
+        if (!cancelled) router.replace(`/play/${groupId}`);
       } catch (error) {
-        if (cancelled) return;
-        setProblem(
-          error instanceof Error && error.message === "teacher-signed-in"
-            ? "У цьому браузері увійшла вчителька. Відкрийте посилання дитини в іншому браузері або в режимі інкогніто."
-            : "Не вийшло відкрити посилання. Перевір інтернет і спробуй ще раз.",
-        );
+        if (!cancelled) setProblem(claimErrorMessage(error));
       }
     };
     void open();
@@ -75,3 +51,16 @@ export const OpenPersonalLink = () => {
     </main>
   );
 };
+
+const CLAIM_ERRORS_BY_CODE: Record<string, string> = {
+  [BACKEND_ERROR_CODES.linkNotFound]: "Це посилання вже не працює. Попроси у вчительки нове.",
+  [BACKEND_ERROR_CODES.accountSignedIn]:
+    "У цьому браузері увійшла вчителька. Відкрийте посилання дитини в іншому браузері або в режимі інкогніто.",
+};
+
+const CLAIM_FALLBACK_ERROR = "Не вийшло відкрити посилання. Перевір інтернет і спробуй ще раз.";
+
+const claimErrorMessage = (error: unknown) =>
+  error instanceof BackendError
+    ? (CLAIM_ERRORS_BY_CODE[error.code] ?? CLAIM_FALLBACK_ERROR)
+    : CLAIM_FALLBACK_ERROR;
