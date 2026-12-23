@@ -1,9 +1,10 @@
 "use client";
 
-import { Database, LogOut } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Database, LogOut, Mail } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { signOut, useAuth } from "@/lib/auth-session";
+import { Field, TextInput } from "@/components/ui/field";
+import { sendTeacherLink, signOut, useAuth } from "@/lib/auth-session";
 import { retrySync, useSyncStatus } from "@/lib/db-sync";
 import {
   importState,
@@ -12,10 +13,9 @@ import {
   useIsClient,
 } from "@/lib/teacher-store";
 import { plural } from "@/lib/plural";
-import { TeacherLogin } from "./login/teacher-login";
 
 /**
- * With the backend connected the cabinet opens only after the teacher signs in.
+ * With the database connected the cabinet opens only after the email sign-in.
  * Without it (no keys) everything works from this browser, as before.
  */
 export const TeacherGate = ({ children }: { children: ReactNode }) => {
@@ -25,13 +25,14 @@ export const TeacherGate = ({ children }: { children: ReactNode }) => {
   if (!isClient || auth.status === "loading") {
     return <p className="py-20 text-center text-ink-muted">Завантажую…</p>;
   }
+  if (auth.status === "local") return children;
   if (auth.status === "error") {
     return (
       <div
         role="alert"
         className="mx-auto max-w-lg rounded-card bg-pink-100 p-6 text-ink"
       >
-        <p className="font-bold">Не вдалося завантажити дані з сервера.</p>
+        <p className="font-bold">Не вдалося завантажити дані з бази.</p>
         <p className="mt-1 text-sm">{auth.message}</p>
         <Button className="mt-4" onClick={() => window.location.reload()}>
           Спробувати ще раз
@@ -45,6 +46,98 @@ export const TeacherGate = ({ children }: { children: ReactNode }) => {
       <ImportBanner />
       {children}
     </>
+  );
+};
+
+const TeacherLogin = () => {
+  const [email, setEmail] = useState("");
+  const [sentTo, setSentTo] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    const address = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(address)) {
+      setError("Перевірте адресу пошти");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await sendTeacherLink(address);
+      setSentTo(address);
+    } catch (problem) {
+      const message = problem instanceof Error ? problem.message : "";
+      setError(
+        /rate|limit|security purposes/i.test(message)
+          ? "Забагато листів за короткий час. Зачекайте кілька хвилин і спробуйте знову."
+          : `Не вдалося надіслати лист. ${message}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section
+      aria-labelledby="login-heading"
+      className="mx-auto mt-10 max-w-md rounded-card border-2 border-line bg-surface-card p-8"
+    >
+      <span className="flex size-14 items-center justify-center rounded-2xl bg-brand-100 text-brand-700">
+        <Mail aria-hidden="true" className="size-7" strokeWidth={2.25} />
+      </span>
+      <h1
+        id="login-heading"
+        className="mt-4 font-display text-3xl font-bold text-ink"
+      >
+        Вхід для вчительки
+      </h1>
+      {sentTo ? (
+        <div role="status" className="mt-3 flex flex-col gap-2 text-ink">
+          <p>
+            Лист надіслано на <span className="font-bold">{sentTo}</span>.
+            Відкрийте його <b>в цьому ж браузері</b> й натисніть посилання для
+            входу.
+          </p>
+          <p className="text-sm text-ink-muted">
+            Немає листа? Перевірте «Спам» або зачекайте хвилину.
+          </p>
+          <button
+            type="button"
+            onClick={() => setSentTo("")}
+            className="self-start text-sm font-bold text-ink-brand hover:underline focus-visible:outline-none focus-visible:shadow-focus"
+          >
+            Ввести іншу пошту
+          </button>
+        </div>
+      ) : (
+        <form onSubmit={submit} noValidate className="mt-3 flex flex-col gap-4">
+          <p className="text-ink-muted">
+            Без пароля: надішлемо на пошту посилання для входу.
+          </p>
+          <Field label="Пошта" htmlFor="teacher-email" error={error}>
+            <TextInput
+              id="teacher-email"
+              type="email"
+              icon={Mail}
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                setError("");
+              }}
+              autoComplete="email"
+              placeholder="name@example.com"
+              aria-invalid={Boolean(error)}
+              aria-describedby={error ? "teacher-email-error" : undefined}
+            />
+          </Field>
+          <Button type="submit" disabled={busy}>
+            {busy ? "Надсилаю…" : "Надіслати посилання"}
+          </Button>
+        </form>
+      )}
+    </section>
   );
 };
 
@@ -119,7 +212,9 @@ export const AccountCard = () => {
           }
         >
           {!signedIn
-            ? "Увійдіть, щоб працювати з базою."
+            ? isClient && auth.status === "local"
+              ? "Дані лише в цьому браузері."
+              : "Увійдіть, щоб працювати з базою."
             : sync.kind === "saving"
               ? "Зберігаю…"
               : sync.kind === "error"

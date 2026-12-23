@@ -1,10 +1,16 @@
 import { Suspense } from "react";
 import { DatabaseJoin } from "./database-join";
+import { JoinFlow } from "./join-flow";
 
-/** A new child joins the group with its invite code and gets a personal link. */
+// With the database on, joining goes through the server and gives a personal link.
+const withDatabase = Boolean(
+  process.env.NEXT_PUBLIC_SUPABASE_URL &&
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+);
+
 const JoinPage = () => (
   <Suspense fallback={null}>
-    <DatabaseJoin />
+    {withDatabase ? <DatabaseJoin /> : <JoinFlow />}
   </Suspense>
 );
 

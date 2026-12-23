@@ -27,8 +27,8 @@ export const VideoCard = ({
     if (!own) return;
     setBusy(true);
     try {
-      if (publish) await publishVideo();
-      else await unpublishVideo();
+      if (publish) await publishVideo(own);
+      else await unpublishVideo(own.id);
       saveVideo({
         ...own,
         publishedAt: publish ? new Date().toISOString() : undefined,

@@ -1,6 +1,7 @@
 "use client";
 
 import { LoaderCircle, Sparkles, TriangleAlert } from "lucide-react";
+import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
 import { useState } from "react";
 import {
   Asterisk,
@@ -11,16 +12,13 @@ import { ChunkySelect } from "@/components/ui/chunky-select";
 import { cn } from "@/lib/cn";
 import { LEVELS, type Level } from "@/lib/catalog/levels";
 import { plural } from "@/lib/plural";
-import { draftLesson } from "@/lib/backend/assistant-api";
 import {
-  assistantErrorMessage,
-  LESSON_DRAFT_ERROR_TEXTS,
-} from "@/lib/backend/assistant-errors";
-import { ASSISTANT_LIMITS } from "@/lib/backend/assistant-limits";
-import type {
-  LessonDraft,
-  LessonDraftRequest,
-} from "@/lib/backend/assistant-types";
+  DRAFT_PRICE_NOTE,
+  LessonDraftSchema,
+  MATERIAL_MAX_LENGTH,
+  type LessonDraft,
+  type LessonDraftRequest,
+} from "@/lib/lesson-draft-schema";
 
 type AiDraftPanelProps = {
   /** What the form already knows; the panel adds the teacher's focus and the level. */
@@ -39,9 +37,6 @@ type Status =
   | { kind: "error"; message: string };
 
 const FOCUS_MAX_LENGTH = 400;
-const MATERIAL_MAX_LENGTH = ASSISTANT_LIMITS.lessonMaterialLength;
-/** Rough price of one draft, shown next to the button: Haiku 5.5 at $0.10 / $0.50 per million tokens. */
-const DRAFT_PRICE_NOTE = "≈ 15 коп. за раз";
 /** One tap instead of typing the most common wishes. */
 const IDEAS = [
   { label: "Простіші речення", tone: "bg-sky-100 text-sky-700" },
@@ -102,20 +97,48 @@ export const AiDraftPanel = ({
     }
     setStatus({ kind: "loading" });
     try {
-      const { draft } = await draftLesson({
-        ...request,
-        topic,
-        focus: isSorting ? "" : focus.trim(),
-        level,
-        material: isSorting ? material.trim() : "",
+      const response = await fetch("/api/lesson-draft", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(await teacherAuthHeaders()),
+        },
+        body: JSON.stringify({
+          ...request,
+          topic,
+          focus: isSorting ? "" : focus.trim(),
+          level,
+          material: isSorting ? material.trim() : "",
+        } satisfies LessonDraftRequest),
       });
-      onDraft(draft, isSorting);
+      const body: unknown = await response.json().catch(() => null);
+      if (!response.ok) {
+        const message =
+          body && typeof body === "object" && "error" in body
+            ? String(body.error)
+            : `Помилка сервера (${response.status}).`;
+        setStatus({ kind: "error", message });
+        return;
+      }
+      const draft =
+        body && typeof body === "object" && "draft" in body
+          ? LessonDraftSchema.safeParse(body.draft)
+          : null;
+      if (!draft?.success) {
+        setStatus({
+          kind: "error",
+          message: "ШІ повернув незрозумілу відповідь. Спробуйте ще раз.",
+        });
+        return;
+      }
+      onDraft(draft.data, isSorting);
       if (isSorting) setMaterial("");
-      setStatus({ kind: "done", shelves: filledShelves(draft) });
-    } catch (error) {
+      setStatus({ kind: "done", shelves: filledShelves(draft.data) });
+    } catch {
       setStatus({
         kind: "error",
-        message: assistantErrorMessage(error, LESSON_DRAFT_ERROR_TEXTS),
+        message:
+          "Немає зв’язку із сервером. Перевірте інтернет і спробуйте ще раз.",
       });
     }
   };

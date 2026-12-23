@@ -4,7 +4,7 @@ import { matchesAnswer } from "./video-quiz";
 /*
   Worksheets the teacher makes herself (Canva, Word…) and uploads as pictures.
   On top of each page she puts fields where children write or choose.
-  The library keeps the pages in the backend's file storage (photo-store.ts); when a worksheet goes
+  The library keeps the pages in this browser's photo storage (IndexedDB); when a worksheet goes
   into a lesson, the lesson gets its own copy with the pictures inside, so children's devices can show it.
 */
 

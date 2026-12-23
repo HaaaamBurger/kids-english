@@ -10,8 +10,6 @@ import type { Weekday } from "./schedule";
 import type { LessonSong } from "./song";
 import type { WorldId } from "./catalog/worlds";
 import { wordImageKey, type WordImage } from "./word-image";
-import type { TeacherNote } from "./teacher-notes";
-import type { TeacherTask } from "./teacher-tasks";
 import { LESSON_LEGENDARY_CHANCE, pickLegendary } from "./legendaries";
 import type { LessonListening, TeacherListening } from "./listening";
 import type { LessonVideo } from "./video-quiz";
@@ -23,8 +21,8 @@ import type {
 } from "./worksheets";
 
 /*
-  The app's state as the screens see it: loaded from the backend after sign-in, and every change
-  is saved back there (db-sync.ts).
+  Temporary storage in the teacher's browser (localStorage) until Supabase is wired.
+  Data stays on this computer only and is not shared with students yet.
 */
 
 export type Group = {
@@ -369,14 +367,6 @@ export type TeacherState = {
   dismissedNoticeIds?: string[];
   /** Test chat between a child's parents and the teacher. Only in this browser, not in the database yet. */
   messages?: ChatMessage[];
-  /** Her own calendar notes (meetings, reminders). Older data has none. */
-  teacherNotes?: TeacherNote[];
-  /** Her own to-dos on the home page. Older data has none. */
-  teacherTasks?: TeacherTask[];
-  /** The name she typed to be greeted by. Older data has none. */
-  teacherName?: string;
-  /** Each child's outfit, opened chests, upgrades and swaps, as saved (gear-store.ts reads it), by student id. */
-  gearStates?: Record<string, unknown>;
 };
 
 export type ChatAuthor = "parent" | "teacher";
@@ -415,7 +405,7 @@ export type PhotoSubmission = {
   lessonId: string;
   groupId: string;
   studentId: string;
-  /** Ids of the photos in the backend's file storage (photo-store.ts). */
+  /** Keys of the photos in this browser's photo storage (IndexedDB). */
   photoIds: string[];
   submittedAt: string;
   teacherNote?: string;
@@ -518,8 +508,9 @@ const EMPTY_STATE: TeacherState = {
 };
 
 const listeners = new Set<() => void>();
+let cachedRaw: string | null = null;
+let cachedState: TeacherState = EMPTY_STATE;
 
-/** Only the one-time import reads it: data a teacher kept in this browser before the backend. */
 const readRaw = () => {
   try {
     return window.localStorage.getItem(STORAGE_KEY);
@@ -529,8 +520,8 @@ const readRaw = () => {
 };
 
 /*
-  The state comes from the backend once the teacher (or a child's device) is signed in, and every
-  change is pushed back there. Before that it is empty and nothing is saved.
+  Database mode: once the teacher (or a child's device) is signed in, the state comes from
+  Supabase and every change is pushed back there. Without a sign-in it stays in localStorage.
 */
 let remoteState: TeacherState | null = null;
 let pushRemote: ((prev: TeacherState, next: TeacherState) => void) | null =
@@ -548,6 +539,7 @@ export const enterRemoteMode = (
 export const leaveRemoteMode = () => {
   remoteState = null;
   pushRemote = null;
+  cachedRaw = null;
   listeners.forEach((listener) => listener());
 };
 
@@ -557,7 +549,7 @@ export const isRemoteMode = () => remoteState !== null;
 export const applyChildResults = (
   results: Pick<
     TeacherState,
-    "completions" | "practices" | "legendaries" | "photoSubmissions" | "gearStates"
+    "completions" | "practices" | "legendaries" | "photoSubmissions"
   >,
 ) => {
   if (!remoteState) return;
@@ -619,41 +611,48 @@ const normalize = (parsed: Partial<TeacherState>): TeacherState => ({
   ),
 });
 
-const getSnapshot = (): TeacherState => remoteState ?? EMPTY_STATE;
+const getSnapshot = (): TeacherState => {
+  if (remoteState) return remoteState;
+  const raw = readRaw();
+  if (raw === cachedRaw) return cachedState;
+  cachedRaw = raw;
+  try {
+    const parsed = raw ? (JSON.parse(raw) as Partial<TeacherState>) : {};
+    // Data saved before units existed has no "units" key.
+    cachedState = normalize(parsed);
+  } catch {
+    cachedState = EMPTY_STATE;
+  }
+  return cachedState;
+};
 
 const getServerSnapshot = () => EMPTY_STATE;
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);
+  window.addEventListener("storage", listener);
   return () => {
     listeners.delete(listener);
+    window.removeEventListener("storage", listener);
   };
 };
 
-/** Signed out there is nowhere to save, so a change is dropped. */
 const writeState = (next: TeacherState) => {
-  if (!remoteState) return;
-  const prev = remoteState;
-  remoteState = next;
+  if (remoteState) {
+    const prev = remoteState;
+    remoteState = next;
+    listeners.forEach((listener) => listener());
+    pushRemote?.(prev, next);
+    return;
+  }
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Storage blocked (private mode): keep the change in memory for this tab.
+    cachedRaw = JSON.stringify(next);
+    cachedState = next;
+  }
   listeners.forEach((listener) => listener());
-  pushRemote?.(prev, next);
-};
-
-/** The current state outside React, for helpers that change one part of it. */
-export const readTeacherState = getSnapshot;
-
-export const setTeacherNotes = (teacherNotes: TeacherNote[]) =>
-  writeState({ ...getSnapshot(), teacherNotes });
-
-export const setTeacherTasks = (teacherTasks: TeacherTask[]) =>
-  writeState({ ...getSnapshot(), teacherTasks });
-
-export const setTeacherName = (teacherName: string) =>
-  writeState({ ...getSnapshot(), teacherName });
-
-export const setGearState = (studentId: string, gearState: unknown) => {
-  const current = getSnapshot();
-  writeState({ ...current, gearStates: { ...current.gearStates, [studentId]: gearState } });
 };
 
 export const useTeacherState = () =>
