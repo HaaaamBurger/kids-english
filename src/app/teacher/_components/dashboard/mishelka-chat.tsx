@@ -3,10 +3,15 @@
 import { ArrowUp, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
-import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
+import { askMishelka as askMishelkaApi } from "@/lib/backend/assistant-api";
+import {
+  assistantErrorMessage,
+  MISHELKA_ERROR_TEXTS,
+} from "@/lib/backend/assistant-errors";
+import type { MishelkaChatLine } from "@/lib/backend/assistant-types";
 import type { TodaySlot } from "./dashboard-stats";
 
-type ChatLine = { role: "user" | "assistant"; text: string };
+type ChatLine = MishelkaChatLine;
 
 export const MISHELKA_OPENING = "Привіт! Які у тебе плани сьогодні? 🐾";
 
@@ -28,22 +33,9 @@ const askMishelka = async (
   today: string,
 ): Promise<{ reply: string } | { error: string }> => {
   try {
-    const response = await fetch("/api/mishelka-chat", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(await teacherAuthHeaders()),
-      },
-      body: JSON.stringify({ messages: lines, today }),
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (body && typeof body === "object") {
-      if (response.ok && "reply" in body) return { reply: String(body.reply) };
-      if ("error" in body) return { error: String(body.error) };
-    }
-    return { error: `Помилка сервера (${response.status}).` };
-  } catch {
-    return { error: "Немає зв’язку із сервером. Спробуйте ще раз." };
+    return await askMishelkaApi({ messages: lines, today });
+  } catch (error) {
+    return { error: assistantErrorMessage(error, MISHELKA_ERROR_TEXTS) };
   }
 };
 

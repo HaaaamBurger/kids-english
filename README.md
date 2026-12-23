@@ -20,6 +20,26 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Backend
+
+All data lives in the Spring backend [yapi-go-be](../yapi-go-be); the app doesn't work without it. The browser reaches it through this app's `/be/*` rewrite, so the backend's HttpOnly session cookies are first-party. Node 20+ is required (Next 16).
+
+| Variable | Where | Value |
+|---|---|---|
+| `BACKEND_URL` | server (the `/be` rewrite) | default `http://localhost:8080` |
+
+The backend then needs `AUTH_COOKIE_PATH_PREFIX=/be`, this app's origin in `CORS_ALLOWED_ORIGINS`, and `AUTH_COOKIE_SECURE=false` for plain-http local dev.
+
+Teachers sign up with email and password and confirm the email by a link (`/account/verify-email`); a forgotten password is reset by a link (`/account/reset-password`). Both pages sit outside `/teacher`, which asks to sign in first. «Продовжити з Google» is a plain link to `/be/auth/google/start`: the backend takes the browser to Google and back to `/teacher`; the button shows only when the backend says Google is configured (`/be/auth/providers`).
+
+AI helpers (lesson draft, book scan, translation, Мішелька…), word photos, the dictionary and YouTube thumbnails all go through the backend (`/be/assistant/*`, `/be/lookup/*`); the frontend holds no API keys and calls no third-party API. The only outside content left is the YouTube player itself (embedded videos).
+
+The live-lesson room goes over a WebSocket to `/be/live/<groupId>`, which the same rewrite proxies.
+
+Uploaded pictures, homework photos, video and audio go to the backend's file storage (`/be/files`); nothing is kept in the browser.
+
+Not on the backend yet: the shared video base (other teachers' published videos).
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

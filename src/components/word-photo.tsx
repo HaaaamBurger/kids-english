@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { deletePhoto, loadPhoto, savePhoto, shrinkPhoto } from "@/lib/photo-store";
-import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
 import { setWordImage, useTeacherState } from "@/lib/teacher-store";
 import {
   builtInPicture,
@@ -15,6 +14,7 @@ import {
   type WordPhotoCredit,
   type WordPhotoOption,
 } from "@/lib/word-image";
+import { downloadErrorText, downloadWordPhoto, findWordPhotos, searchErrorText } from "@/lib/word-photo-search";
 
 /** A card photo needs no more: the card is at most ~600 px wide. Keeps each file ~40–80 KB. */
 const CARD_PHOTO_SIDE = 720;
@@ -83,21 +83,6 @@ export const WordPhoto = ({
     // eslint-disable-next-line @next/next/no-img-element -- a local blob URL, next/image can't optimise it
     <img src={photo.url} alt={alt} lang="en" className={cn("object-cover", className)} />
   );
-};
-
-const askServer = async (body: { word: string } | { id: string }) =>
-  fetch("/api/word-photos", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(await teacherAuthHeaders()),
-    },
-    body: JSON.stringify(body),
-  });
-
-const errorText = async (response: Response, fallback: string) => {
-  const data: unknown = await response.json().catch(() => null);
-  return data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : fallback;
 };
 
 const replaceImage = async (term: string, blob: Blob, credit?: WordPhotoCredit, previous?: WordImage) => {
@@ -171,21 +156,18 @@ const WordPhotoDialog = ({
     setSearch({ status: "searching" });
     setMessage("");
     try {
-      const response = await askServer({ word: term });
-      if (!response.ok) {
-        setSearch({
-          status: "error",
-          message: await errorText(response, "Не вдалося знайти фото."),
-        });
-        return;
-      }
-      const data = (await response.json()) as { options: WordPhotoOption[] };
-      setSearch({ status: "done", options: data.options });
-    } catch {
-      setSearch({
-        status: "error",
-        message: "Немає зв’язку з сервером. Спробуйте ще раз.",
-      });
+      setSearch({ status: "done", options: await findWordPhotos(term) });
+    } catch (error) {
+      setSearch({ status: "error", message: searchErrorText(error) });
+    }
+  };
+
+  const downloadPicked = async (option: WordPhotoOption) => {
+    try {
+      return await downloadWordPhoto(option);
+    } catch (error) {
+      setMessage(downloadErrorText(error));
+      return null;
     }
   };
 
@@ -193,11 +175,8 @@ const WordPhotoDialog = ({
     setSavingId(option.id);
     setMessage("");
     try {
-      const response = await askServer({ id: option.id });
-      if (!response.ok) {
-        setMessage(await errorText(response, "Не вдалося взяти це фото. Оберіть інше."));
-        return;
-      }
+      const blob = await downloadPicked(option);
+      if (!blob) return;
       const credit: WordPhotoCredit = {
         title: option.title,
         creator: option.creator,
@@ -206,7 +185,7 @@ const WordPhotoDialog = ({
         pageUrl: option.pageUrl,
         sourceName: option.sourceName,
       };
-      await replaceImage(term, await response.blob(), credit, image);
+      await replaceImage(term, blob, credit, image);
       close();
     } catch {
       setMessage("Не вдалося зберегти фото. Оберіть інше.");

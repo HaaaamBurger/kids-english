@@ -1,32 +1,47 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { childResultsOf, createPusher, loadState } from "./db-sync";
+import {
+  confirmPasswordReset,
+  fetchAccount,
+  logOutSession,
+  signInWithPassword,
+  signUpTeacherAccount,
+  verifyEmailToken,
+  type Credentials,
+} from "./backend/auth-api";
+import { BackendError, isBackendErrorWithCode } from "./backend/backend-client";
+import {
+  BACKEND_ERROR_CODES,
+  HTTP_STATUS,
+  STUDENT_ROLE,
+  TEACHER_ROLES,
+} from "./backend/backend-config";
+import type { AccountResponse } from "./backend/backend-types";
+import { loadProgressState, loadState } from "./backend/state-loader";
+import { createPusher } from "./db-sync";
+import { importLegacyGear } from "./gear-store";
 import { writeStudentSession } from "./student-session";
-import { getSupabase, isDatabaseConfigured } from "./supabase";
 import { applyChildResults, enterRemoteMode, leaveRemoteMode } from "./teacher-store";
 
 /*
-  Who is signed in on this device. A teacher signs in with an email link; a child's device
-  signs in anonymously and is tied to the child by their personal link (or by joining with
-  the group code). Once known, the data is loaded from the database and the screens use it.
+  Who is signed in on this device. A teacher signs in with email and password; a child's device
+  is signed in by the backend when it opens the child's personal link (or joins with the group
+  code). Once known, the data is loaded from the backend and the screens use it.
 */
 
 export type AuthState =
-  | { status: "local" }
   | { status: "loading" }
   | { status: "signed-out" }
   | { status: "teacher"; userId: string; email: string }
   | { status: "child"; userId: string; studentId: string; groupId: string }
-  /** A child's device that isn't tied to any child yet (or whose link was renewed). */
-  | { status: "child-unlinked"; userId: string }
+  /** A child's device whose personal link was renewed: it must open the new link. */
+  | { status: "child-unlinked" }
   | { status: "error"; message: string };
 
-let state: AuthState = isDatabaseConfigured
-  ? { status: "loading" }
-  : { status: "local" };
-let loadedFor: string | null = null;
+const initialState: AuthState = { status: "loading" };
+
+let state: AuthState = initialState;
 let started = false;
 const listeners = new Set<() => void>();
 
@@ -35,37 +50,21 @@ const set = (next: AuthState) => {
   listeners.forEach((listener) => listener());
 };
 
-const loadChild = async (supabase: SupabaseClient, userId: string) => {
-  const [{ data: studentId }, { data: teacherId }] = await Promise.all([
-    supabase.rpc("current_student_id"),
-    supabase.rpc("current_student_teacher"),
-  ]);
-  if (typeof studentId !== "string" || typeof teacherId !== "string") {
-    leaveRemoteMode();
-    set({ status: "child-unlinked", userId });
-    return;
-  }
-  const data = await loadState(supabase);
-  const groupId =
-    data.students.find((student) => student.id === studentId)?.groupId ?? "";
+const loadChild = async (account: AccountResponse, studentId: string) => {
+  const data = await loadState();
+  const groupId = data.students.find((student) => student.id === studentId)?.groupId ?? "";
   writeStudentSession(groupId, studentId);
-  enterRemoteMode(
-    data,
-    createPusher(supabase, { teacherId, role: "child" }, data),
-  );
-  set({ status: "child", userId, studentId, groupId });
+  enterRemoteMode(data, createPusher("child", data));
+  importLegacyGear(studentId);
+  set({ status: "child", userId: account.id, studentId, groupId });
 };
 
-const loadTeacher = async (
-  supabase: SupabaseClient,
-  userId: string,
-  email: string,
-) => {
-  const data = await loadState(supabase);
-  const pusher = createPusher(supabase, { teacherId: userId, role: "teacher" }, data);
+const loadTeacher = async (account: AccountResponse) => {
+  const data = await loadState();
+  const pusher = createPusher("teacher", data);
   enterRemoteMode(data, pusher);
-  set({ status: "teacher", userId, email });
-  watchChildResults(supabase, userId, pusher);
+  set({ status: "teacher", userId: account.id, email: account.email ?? "" });
+  watchChildResults(account.id, pusher);
 };
 
 /** How often the teacher's open cabinet looks for children's new answers. */
@@ -76,11 +75,7 @@ let stopWatching: (() => void) | null = null;
  * Children answer from their own devices, so the teacher's cabinet fetches their results
  * again when she comes back to the tab and every minute; otherwise only a full reload shows them.
  */
-const watchChildResults = (
-  supabase: SupabaseClient,
-  userId: string,
-  pusher: ReturnType<typeof createPusher>,
-) => {
+const watchChildResults = (userId: string, pusher: ReturnType<typeof createPusher>) => {
   stopWatching?.();
   let busy = false;
   const refresh = async () => {
@@ -90,13 +85,13 @@ const watchChildResults = (
     busy = true;
     const pushesBefore = pusher.pushesStarted();
     try {
-      const results = childResultsOf(await loadState(supabase));
+      const results = await loadProgressState();
       // A save started meanwhile may hold newer data than this fetch: wait for the next round.
       if (pusher.pushesStarted() !== pushesBefore || !pusher.idle()) return;
       pusher.adopt(results);
       applyChildResults(results);
     } catch {
-      // Offline or the database is busy: the next round tries again.
+      // Offline or the backend is busy: the next round tries again.
     } finally {
       busy = false;
     }
@@ -114,44 +109,46 @@ const watchChildResults = (
   stopWatching = stop;
 };
 
-const handleSession = async (session: Session | null, force = false) => {
-  const supabase = getSupabase();
-  if (!supabase) return;
-  if (!session) {
-    loadedFor = null;
-    leaveRemoteMode();
-    set({ status: "signed-out" });
+const isTeacherAccount = (account: AccountResponse) => TEACHER_ROLES.includes(account.role);
+
+const loadAccount = async (account: AccountResponse) => {
+  if (account.role === STUDENT_ROLE && account.studentId) {
+    await loadChild(account, account.studentId);
     return;
   }
-  const { user } = session;
-  if (loadedFor === user.id && !force) return;
-  loadedFor = user.id;
+  if (isTeacherAccount(account)) {
+    await loadTeacher(account);
+    return;
+  }
+  set({ status: "signed-out" });
+};
+
+const signedOutStateFor = (error: unknown): AuthState =>
+  isBackendErrorWithCode(error, BACKEND_ERROR_CODES.deviceRevoked)
+    ? { status: "child-unlinked" }
+    : { status: "signed-out" };
+
+const isUnauthorized = (error: unknown) =>
+  error instanceof BackendError && error.status === HTTP_STATUS.unauthorized;
+
+const errorMessageOf = (error: unknown) =>
+  error instanceof Error ? error.message : "Не вдалося завантажити дані";
+
+/** Asks the backend who this device is and loads what they may see. */
+const loadSession = async () => {
   set({ status: "loading" });
   try {
-    if (user.is_anonymous) await loadChild(supabase, user.id);
-    else await loadTeacher(supabase, user.id, user.email ?? "");
+    await loadAccount(await fetchAccount());
   } catch (error) {
-    loadedFor = null;
-    set({
-      status: "error",
-      message:
-        error instanceof Error ? error.message : "Не вдалося завантажити дані",
-    });
+    leaveRemoteMode();
+    set(isUnauthorized(error) ? signedOutStateFor(error) : { status: "error", message: errorMessageOf(error) });
   }
 };
 
 const start = () => {
   if (started) return;
   started = true;
-  const supabase = getSupabase();
-  if (!supabase) {
-    set({ status: "local" });
-    return;
-  }
-  supabase.auth.onAuthStateChange((_event, session) => {
-    // Run outside the auth callback: Supabase warns against awaiting inside it.
-    window.setTimeout(() => void handleSession(session), 0);
-  });
+  void loadSession();
 };
 
 const subscribe = (listener: () => void) => {
@@ -160,54 +157,34 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-const serverState: AuthState = isDatabaseConfigured
-  ? { status: "loading" }
-  : { status: "local" };
+export const useAuth = () => useSyncExternalStore(subscribe, () => state, () => initialState);
 
-export const useAuth = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => state,
-    () => serverState,
-  );
+export const signInTeacher = async (credentials: Credentials) => {
+  await signInWithPassword(credentials);
+  await loadSession();
+};
 
-/** Sends the sign-in link; the email opens /teacher in this browser and signs her in. */
-export const sendTeacherLink = async (email: string) => {
-  const supabase = getSupabase();
-  if (!supabase) throw new Error("База не підключена");
-  const { error } = await supabase.auth.signInWithOtp({
-    email,
-    options: { emailRedirectTo: `${window.location.origin}/teacher` },
-  });
-  if (error) throw error;
+/** No session yet: the account opens from the link the backend emails to the teacher. */
+export const signUpTeacher = async (credentials: Credentials) => {
+  await signUpTeacherAccount(credentials);
+};
+
+export const verifyEmailAndSignIn = async (token: string) => {
+  await verifyEmailToken(token);
+  await loadSession();
+};
+
+export const resetPasswordAndSignIn = async (token: string, password: string) => {
+  await confirmPasswordReset(token, password);
+  await loadSession();
 };
 
 export const signOut = async () => {
-  await getSupabase()?.auth.signOut();
+  stopWatching?.();
+  await logOutSession().catch(() => undefined);
+  leaveRemoteMode();
+  set({ status: "signed-out" });
 };
 
-/**
- * A child's device: signs in anonymously if needed and returns the access token for the
- * join / claim requests. A teacher signed in here is not replaced: she must use another browser.
- */
-export const childAccessToken = async () => {
-  const supabase = getSupabase();
-  if (!supabase) throw new Error("База не підключена");
-  const { data } = await supabase.auth.getSession();
-  if (data.session && !data.session.user.is_anonymous) {
-    throw new Error("teacher-signed-in");
-  }
-  if (data.session) return data.session.access_token;
-  const { data: created, error } = await supabase.auth.signInAnonymously();
-  if (error || !created.session)
-    throw new Error(error?.message ?? "Не вдалося увійти");
-  return created.session.access_token;
-};
-
-/** After joining or opening a link: load the child's world for this device. */
-export const reloadChild = async () => {
-  const supabase = getSupabase();
-  if (!supabase) return;
-  const { data } = await supabase.auth.getSession();
-  await handleSession(data.session, true);
-};
+/** After joining or opening a personal link: the backend signed this device in, load the child's world. */
+export const reloadSession = () => loadSession();

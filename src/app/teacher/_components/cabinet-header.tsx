@@ -141,9 +141,7 @@ const AccountMenu = () => {
     useTeacherName(signedIn ? auth.email : null) || "вчителько";
   const savedName = useTeacherName(signedIn ? auth.email : null);
   const status = !signedIn
-    ? isClient && auth.status === "local"
-      ? "Дані в цьому браузері"
-      : "Увійдіть до бази"
+    ? "Увійдіть до бази"
     : sync.kind === "saving"
       ? "Зберігаю…"
       : failed
