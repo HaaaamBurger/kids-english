@@ -1,11 +1,12 @@
 "use client";
 
-import { joinSocketRoom } from "./backend/live-socket";
+import { getSupabase } from "./supabase";
 
 /*
   The "room" of a live lesson: the teacher's screen asks, the children's devices answer.
-  It is a WebSocket the backend relays to the group's teacher and children only.
-  Nothing is stored: messages only pass through.
+  With the database it is a private Supabase Realtime channel `live:<groupId>` (only the group's
+  teacher and children may join, see 0005_live_room.sql). Without it, tabs of this browser talk
+  over a BroadcastChannel, enough to try it out. Nothing is stored: messages only pass through.
 */
 
 /**
@@ -75,6 +76,7 @@ export type LiveRoom = {
   leave: () => void;
 };
 
+const EVENT = "live";
 const MAX_TEXT = 200;
 
 const isText = (value: unknown): value is string =>
@@ -145,16 +147,128 @@ export const isLiveMessage = (value: unknown): value is LiveMessage => {
   }
 };
 
+const joinLocal = (
+  groupId: string,
+  onMessage: (message: LiveMessage) => void,
+  onStatus: (status: LiveStatus) => void,
+): LiveRoom => {
+  if (typeof BroadcastChannel === "undefined") {
+    onStatus("error");
+    return { send: () => {}, leave: () => {} };
+  }
+  const channel = new BroadcastChannel(`kids-english.live.${groupId}`);
+  channel.onmessage = (event: MessageEvent<unknown>) => {
+    if (isLiveMessage(event.data)) onMessage(event.data);
+  };
+  onStatus("ready");
+  return {
+    send: (message) => channel.postMessage(message),
+    leave: () => channel.close(),
+  };
+};
+
+type Member = {
+  onMessage: (message: LiveMessage) => void;
+  onStatus: (status: LiveStatus) => void;
+};
+
+/**
+ * One Supabase channel per room in this tab. Supabase gives the same channel object to every
+ * join of the same topic, so two joins (the child's «Відповідати на уроці» button and the answer
+ * page it opens, or React mounting twice) must share it: when one leaves, the channel stays
+ * open for the others instead of being removed under them.
+ */
+type SharedRoom = {
+  members: Set<Member>;
+  status: LiveStatus;
+  send: (message: LiveMessage) => void;
+  close: () => void;
+  closeTimer?: number;
+};
+
+type Supabase = NonNullable<ReturnType<typeof getSupabase>>;
+
+const sharedRooms = new WeakMap<Supabase, Map<string, SharedRoom>>();
+
+const openSharedRoom = (supabase: Supabase, topic: string): SharedRoom => {
+  let ready = false;
+  let closed = false;
+  const queue: LiveMessage[] = [];
+  const members = new Set<Member>();
+  const channel = supabase.channel(topic, {
+    config: { private: true, broadcast: { self: false } },
+  });
+  const deliver = (message: LiveMessage) =>
+    void channel.send({ type: "broadcast", event: EVENT, payload: message });
+  const room: SharedRoom = {
+    members,
+    status: "connecting",
+    send: (message) => {
+      if (ready) deliver(message);
+      else queue.push(message);
+    },
+    close: () => {
+      closed = true;
+      void supabase.removeChannel(channel);
+    },
+  };
+  const setStatus = (status: LiveStatus) => {
+    room.status = status;
+    members.forEach((member) => member.onStatus(status));
+  };
+
+  channel.on("broadcast", { event: EVENT }, ({ payload }) => {
+    if (isLiveMessage(payload)) members.forEach((member) => member.onMessage(payload));
+  });
+  void supabase.realtime.setAuth().then(() => {
+    if (closed) return;
+    channel.subscribe((status) => {
+      if (status === "SUBSCRIBED") {
+        ready = true;
+        setStatus("ready");
+        queue.splice(0).forEach(deliver);
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+        ready = false;
+        setStatus("error");
+      }
+    });
+  });
+  return room;
+};
+
 /** Joins the group's live room; messages sent before the connection is up wait in a queue. */
 export const joinLiveRoom = (
   groupId: string,
   onMessage: (message: LiveMessage) => void,
   onStatus: (status: LiveStatus) => void = () => {},
-): LiveRoom =>
-  joinSocketRoom(
-    groupId,
-    (data) => {
-      if (isLiveMessage(data)) onMessage(data);
+): LiveRoom => {
+  const supabase = getSupabase();
+  if (!supabase) return joinLocal(groupId, onMessage, onStatus);
+
+  const topic = `live:${groupId}`;
+  const rooms = sharedRooms.get(supabase) ?? new Map<string, SharedRoom>();
+  sharedRooms.set(supabase, rooms);
+  let room = rooms.get(topic);
+  if (!room) {
+    room = openSharedRoom(supabase, topic);
+    rooms.set(topic, room);
+  }
+  window.clearTimeout(room.closeTimer);
+  const shared = room;
+  const member: Member = { onMessage, onStatus };
+  shared.members.add(member);
+  onStatus(shared.status);
+
+  return {
+    send: shared.send,
+    leave: () => {
+      if (!shared.members.delete(member) || shared.members.size > 0) return;
+      // A last message (e.g. "closed") may still be on its way: give it a moment.
+      shared.closeTimer = window.setTimeout(() => {
+        if (shared.members.size > 0) return;
+        rooms.delete(topic);
+        shared.close();
+      }, 500);
     },
-    onStatus,
-  );
+  };
+};

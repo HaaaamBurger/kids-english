@@ -31,7 +31,7 @@ import {
   grammarTopicsIn,
   hasPracticeItems,
 } from "@/lib/grammar-bank";
-import type { LessonDraft } from "@/lib/backend/assistant-types";
+import type { LessonDraft } from "@/lib/lesson-draft-schema";
 import {
   practiceFromDraft,
   practiceFromText,

@@ -1,7 +1,7 @@
 /*
   A picture for a word card, kept by the English word: "kitchen" has the same photo in every
-  unit and lesson. The picture itself lives in the backend's file storage (photo-store.ts),
-  shrunk to a small JPEG; the teacher's settings keep only its key and, for a picked photo, its credits.
+  unit and lesson. The picture itself lives in this browser's photo storage (IndexedDB),
+  shrunk to a small JPEG; localStorage keeps only its key and, for a picked photo, its credits.
   Children's screens never load anything from other websites.
 */
 

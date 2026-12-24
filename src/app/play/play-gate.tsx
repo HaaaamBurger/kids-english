@@ -7,15 +7,20 @@ import { useIsClient } from "@/lib/teacher-store";
 import { WorldLoader } from "./world-loader";
 
 /**
- * The child's world: it opens for a device tied to a child (by their personal link)
- * or for the teacher previewing it.
+ * The child's world with the database on: it opens for a device tied to a child
+ * (by their personal link) or for the teacher previewing it. Without the database, as before.
  */
 export const PlayGate = ({ children }: { children: ReactNode }) => {
   const auth = useAuth();
   const isClient = useIsClient();
 
   if (!isClient || auth.status === "loading") return <WorldLoader />;
-  if (auth.status === "child" || auth.status === "teacher") return children;
+  if (
+    auth.status === "local" ||
+    auth.status === "child" ||
+    auth.status === "teacher"
+  )
+    return children;
   if (auth.status === "error") {
     return (
       <Message>

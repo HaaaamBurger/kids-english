@@ -1,4 +1,3 @@
-import { youtubeThumbnailSrc } from "./backend/lookup-api";
 import type { Level } from "./catalog/levels";
 import { youtubeIdOf } from "./video-quiz";
 import type { WorksheetSection } from "./worksheets";
@@ -6,7 +5,8 @@ import type { WorksheetSection } from "./worksheets";
 /*
   Videos the teacher adds to her library: a link (YouTube or any page) or her own file.
   She may publish one to the shared base, so other teachers find it by topic and level.
-  Own files go to the backend's file storage (photo-store.ts); the shared base waits for the backend.
+  With the database, files go to the public "videos" bucket; without it they stay in this
+  browser's photo storage (IndexedDB) and the "base" is this computer only.
 */
 
 export type TeacherVideo = {
@@ -28,14 +28,14 @@ export type TeacherVideo = {
 /** A video in the search: hers or another teacher's from the shared base. */
 export type FoundVideo = Omit<TeacherVideo, "createdAt"> & { mine: boolean };
 
-/** The backend takes video files up to 50 MB (storage FileKind); longer videos go to YouTube. */
+/** Supabase's free plan caps one file at 50 MB; longer videos go to YouTube. */
 export const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 export const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 
 export const youtubeThumbnail = (url?: string) => {
   const id = url ? youtubeIdOf(url) : null;
-  return id ? youtubeThumbnailSrc(id, "MEDIUM") : null;
+  return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : null;
 };
 
 export const isLink = (text: string) => {

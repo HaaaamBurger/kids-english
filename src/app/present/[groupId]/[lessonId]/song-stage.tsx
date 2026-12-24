@@ -2,7 +2,6 @@
 
 import { ChevronLeft, ChevronRight, ExternalLink, Pause, Play, RotateCcw, SkipForward, Volume2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { youtubeThumbnailSrc } from "@/lib/backend/lookup-api";
 import { cn } from "@/lib/cn";
 import {
   glossaryOf,
@@ -395,9 +394,9 @@ const YouTubeCard = ({ song, url }: { song: LessonSong; url: string }) => {
       className="group relative block aspect-video w-full overflow-hidden rounded-[24px] bg-ink shadow-[0_5px_0_rgb(0_0_0/0.14)] focus-visible:outline-none focus-visible:shadow-focus"
     >
       {videoId && (
-        // eslint-disable-next-line @next/next/no-img-element -- YouTube's own cover of the video, through the backend
+        // eslint-disable-next-line @next/next/no-img-element -- YouTube's own cover of the video
         <img
-          src={youtubeThumbnailSrc(videoId, "HIGH")}
+          src={`https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`}
           alt=""
           className="absolute inset-0 size-full object-cover opacity-80 transition-opacity group-hover:opacity-100"
         />

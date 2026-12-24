@@ -5,6 +5,7 @@ import { createContext, useContext, useMemo, useState, type ReactNode } from "re
 import type { BoardPlayer } from "@/app/play/[groupId]/lesson/[lessonId]/board-game";
 import { GroupAvatar } from "@/components/group-avatar";
 import { cn } from "@/lib/cn";
+import { getSupabase } from "@/lib/supabase";
 import type { GameId } from "@/lib/catalog/games";
 import { lessonGrammarTopics } from "@/lib/grammar-bank";
 import { lessonWordsFor } from "@/lib/word-groups";
@@ -154,6 +155,7 @@ const OnlineStrip = ({ room, classPlayers }: { room: ClassRoom; classPlayers: Bo
       {room.status === "ready"
         ? `На зв’язку ${room.online.length} з ${classPlayers.length}`
         : STATUS_TEXT[room.status]}
+      {room.status === "ready" && !getSupabase() && " · без бази даних працює лише в цьому браузері"}
     </p>
     <ul aria-label="Учні" className="flex flex-wrap gap-1.5">
       {classPlayers.map((player) => {

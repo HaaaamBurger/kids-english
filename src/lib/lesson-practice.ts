@@ -4,7 +4,7 @@ import {
   type LessonGrammarPractice,
   type MistakeItem,
 } from "./grammar-bank";
-import type { LessonDraft } from "./backend/assistant-types";
+import type { LessonDraft } from "./lesson-draft-schema";
 
 /*
   The lesson's own grammar sentences as plain text the teacher can edit, one per line:
