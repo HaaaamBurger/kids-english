@@ -14,7 +14,7 @@ pnpm dev
 bun dev
 ```
 
-Open [http://localhost:1111](http://localhost:1111) with your browser to see the result.
+Open [http://localhost:5555](http://localhost:5555) with your browser to see the result.
 
 You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
 
@@ -42,13 +42,13 @@ Not on the backend yet: the shared video base (other teachers' published videos)
 
 ## Docker
 
-The backend's compose (`yapi-go-be`) creates the `yapigo` network, where the backend answers as `yapi-go-be:8080`; this app's compose joins it. Start the backend first, then:
+Both composes join the external `yapigo` network, where the backend answers as `yapi-go-be:8080`. Create the network once per host (`docker network create yapigo`), start the backend, then:
 
 ```bash
 docker compose up --build
 ```
 
-`BACKEND_URL` is a build argument (default `http://yapi-go-be:8080`): Next writes the `/be/*` rewrite into the build, so changing it means rebuilding the image. For a local http run the backend needs `FRONTEND_URL=http://localhost:1111`, `CORS_ALLOWED_ORIGINS=http://localhost:1111`, `AUTH_COOKIE_PATH_PREFIX=/be` and `AUTH_COOKIE_SECURE=false`.
+`BACKEND_URL` is a build argument (default `http://yapi-go-be:8080`): Next writes the `/be/*` rewrite into the build, so changing it means rebuilding the image. For a local http run the backend needs `FRONTEND_URL=http://localhost:5555`, `CORS_ALLOWED_ORIGINS=http://localhost:5555`, `AUTH_COOKIE_PATH_PREFIX=/be` and `AUTH_COOKIE_SECURE=false`.
 
 ## Learn More
 

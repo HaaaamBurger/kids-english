@@ -1,5 +1,6 @@
-# The backend's compose (yapi-go-be) creates the "yapigo" network and is reachable there as yapi-go-be:8080.
-# Start it first, then: docker compose up --build
+# Both composes join the external "yapigo" network (once per host: docker network create yapigo);
+# the backend answers there as yapi-go-be:8080.
+# Start the backend first, then: docker compose up --build
 services:
   web:
     build:
@@ -8,7 +9,7 @@ services:
         BACKEND_URL: ${BACKEND_URL:-http://yapi-go-be:8080}
     image: kids-english:latest
     ports:
-      - "${APP_PORT:-1111}:1111"
+      - "${APP_PORT:-5555}:5555"
     networks:
       - yapigo
     restart: unless-stopped
