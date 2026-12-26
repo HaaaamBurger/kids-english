@@ -1,12 +1,17 @@
 "use client";
 
 import { FileText, ScanText } from "lucide-react";
-import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, TextInput } from "@/components/ui/field";
 import type { ParsedUnit } from "@/lib/book-import";
-import { MAX_SCAN_PAGES, type ScannedBook } from "@/lib/book-scan-schema";
+import { scanBookPages } from "@/lib/backend/assistant-api";
+import {
+  assistantErrorMessage,
+  BOOK_SCAN_ERROR_TEXTS,
+} from "@/lib/backend/assistant-errors";
+import { ASSISTANT_LIMITS } from "@/lib/backend/assistant-limits";
+import type { BookScanResult, ScannedBook } from "@/lib/backend/assistant-types";
 import { plural } from "@/lib/plural";
 
 /** Claude Haiku 5.5: $0.10 per million input tokens, $0.50 per million output tokens. */
@@ -15,6 +20,8 @@ const OUTPUT_USD_PER_TOKEN = 0.5 / 1_000_000;
 /** A PDF page is read as text plus a picture of the page, roughly this many tokens. */
 const TOKENS_PER_PAGE = 3000;
 const EXPECTED_OUTPUT_TOKENS = 6000;
+const MAX_SCAN_PAGES = ASSISTANT_LIMITS.bookScanPages;
+const PDF_UNREADABLE = "Не вдалося відкрити PDF. Можливо, файл захищений паролем.";
 
 const formatUsd = (usd: number) =>
   usd < 0.01 ? "менше 1 цента" : `≈ $${usd.toFixed(2)}`;
@@ -27,7 +34,7 @@ const cutPages = async (file: File, from: number, to: number) => {
   });
   const total = source.getPageCount();
   const last = Math.min(to, total);
-  if (from > last) return { pdf: "", pages: 0, total };
+  if (from > last) return { pdf: new Uint8Array(), pages: 0, total };
   const part = await PDFDocument.create();
   const indices = Array.from(
     { length: last - from + 1 },
@@ -35,7 +42,7 @@ const cutPages = async (file: File, from: number, to: number) => {
   );
   const pages = await part.copyPages(source, indices);
   pages.forEach((page) => part.addPage(page));
-  return { pdf: await part.saveAsBase64(), pages: pages.length, total };
+  return { pdf: await part.save(), pages: pages.length, total };
 };
 
 const toParsed = (scanned: ScannedBook): ParsedUnit[] =>
@@ -60,23 +67,8 @@ type Status =
   | { kind: "error"; text: string }
   | { kind: "done"; text: string };
 
-const isScanResult = (
-  data: unknown,
-): data is ScannedBook & { usage?: { input: number; output: number } } =>
-  Boolean(
-    data &&
-    typeof data === "object" &&
-    "units" in data &&
-    Array.isArray(data.units),
-  );
-
-const errorText = (data: unknown) =>
-  data &&
-  typeof data === "object" &&
-  "error" in data &&
-  typeof data.error === "string"
-    ? data.error
-    : "Не вийшло прочитати сторінки. Спробуйте ще раз.";
+const costOf = ({ usage }: BookScanResult) =>
+  usage.input * INPUT_USD_PER_TOKEN + usage.output * OUTPUT_USD_PER_TOKEN;
 
 /** PDF + page range → the AI reads those pages → the same preview as pasted text. */
 export const PdfScan = ({
@@ -102,50 +94,50 @@ export const PdfScan = ({
     EXPECTED_OUTPUT_TOKENS * OUTPUT_USD_PER_TOKEN;
   const working = status.kind === "working";
 
-  const scan = async () => {
-    if (!file || !rangeValid || tooMany) return;
+  const readChosenPages = async (pdfFile: File) => {
     try {
-      setStatus({ kind: "working", text: "Вирізаю сторінки…" });
-      const part = await cutPages(file, first, last);
-      if (part.pages === 0) {
-        setStatus({
-          kind: "error",
-          text: `У файлі лише ${part.total} ${plural(part.total, "сторінка", "сторінки", "сторінок")}.`,
-        });
-        return;
-      }
-      setStatus({
-        kind: "working",
-        text: `ШІ читає ${part.pages} ${plural(part.pages, "сторінку", "сторінки", "сторінок")}… Це може тривати до хвилини.`,
-      });
-      const response = await fetch("/api/book-scan", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(await teacherAuthHeaders()),
-        },
-        body: JSON.stringify({ pdf: part.pdf, pages: part.pages }),
-      });
-      const data: unknown = await response.json().catch(() => null);
-      if (!response.ok || !isScanResult(data)) {
-        setStatus({ kind: "error", text: errorText(data) });
-        return;
-      }
-      const cost = data.usage
-        ? data.usage.input * INPUT_USD_PER_TOKEN +
-          data.usage.output * OUTPUT_USD_PER_TOKEN
-        : null;
-      setStatus({
-        kind: "done",
-        text: `Готово. ${cost === null ? "" : `Коштувало ${formatUsd(cost)}. `}Перевірте нижче й натисніть «Заповнити юніти».`,
-      });
-      onResult(toParsed(data));
+      return await cutPages(pdfFile, first, last);
     } catch {
+      setStatus({ kind: "error", text: PDF_UNREADABLE });
+      return null;
+    }
+  };
+
+  const askAi = async (pdf: Uint8Array, pages: number) => {
+    try {
+      return await scanBookPages(pdf, pages);
+    } catch (error) {
       setStatus({
         kind: "error",
-        text: "Не вдалося відкрити PDF. Можливо, файл захищений паролем.",
+        text: assistantErrorMessage(error, BOOK_SCAN_ERROR_TEXTS),
       });
+      return null;
     }
+  };
+
+  const scan = async () => {
+    if (!file || !rangeValid || tooMany) return;
+    setStatus({ kind: "working", text: "Вирізаю сторінки…" });
+    const part = await readChosenPages(file);
+    if (!part) return;
+    if (part.pages === 0) {
+      setStatus({
+        kind: "error",
+        text: `У файлі лише ${part.total} ${plural(part.total, "сторінка", "сторінки", "сторінок")}.`,
+      });
+      return;
+    }
+    setStatus({
+      kind: "working",
+      text: `ШІ читає ${part.pages} ${plural(part.pages, "сторінку", "сторінки", "сторінок")}… Це може тривати до хвилини.`,
+    });
+    const result = await askAi(part.pdf, part.pages);
+    if (!result) return;
+    setStatus({
+      kind: "done",
+      text: `Готово. Коштувало ${formatUsd(costOf(result))}. Перевірте нижче й натисніть «Заповнити юніти».`,
+    });
+    onResult(toParsed(result));
   };
 
   return (

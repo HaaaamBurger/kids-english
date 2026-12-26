@@ -62,11 +62,11 @@ import {
 import { findOwnTranslation } from "@/lib/own-translation";
 import { plural } from "@/lib/plural";
 import { speakEnglish } from "@/lib/speak";
-import { teacherAuthHeaders } from "@/lib/teacher-auth-headers";
+import { translateWord } from "@/lib/backend/assistant-api";
 import {
-  TranslateWordSchema,
-  type TranslateWordRequest,
-} from "@/lib/translate-word-schema";
+  assistantErrorMessage,
+  TRANSLATE_WORD_ERROR_TEXTS,
+} from "@/lib/backend/assistant-errors";
 import {
   isPartOfSpeech,
   PARTS_OF_SPEECH,
@@ -1994,29 +1994,9 @@ const suggestTranslation = async (
   topic: string,
 ): Promise<{ translation: string } | { error: string }> => {
   try {
-    const response = await fetch("/api/translate-word", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(await teacherAuthHeaders()),
-      },
-      body: JSON.stringify({ word, topic } satisfies TranslateWordRequest),
-    });
-    const body: unknown = await response.json().catch(() => null);
-    if (!response.ok) {
-      return {
-        error:
-          body && typeof body === "object" && "error" in body
-            ? String(body.error)
-            : `Помилка сервера (${response.status}).`,
-      };
-    }
-    const parsed = TranslateWordSchema.safeParse(body);
-    return parsed.success
-      ? parsed.data
-      : { error: "ШІ повернув незрозумілу відповідь. Впишіть переклад самі." };
-  } catch {
-    return { error: "Немає зв’язку із сервером. Впишіть переклад самі." };
+    return await translateWord({ word, topic });
+  } catch (error) {
+    return { error: assistantErrorMessage(error, TRANSLATE_WORD_ERROR_TEXTS) };
   }
 };
 

@@ -29,15 +29,6 @@ export const SongWordSchema = z.object({
 
 export type SongWord = z.infer<typeof SongWordSchema>;
 
-export const SongWordsSchema = z.object({ words: z.array(SongWordSchema) });
-
-export const SongWordsRequestSchema = z.object({
-  title: z.string().trim().max(SONG_TITLE_MAX_LENGTH).optional(),
-  lyrics: z.string().trim().min(1).max(SONG_LYRICS_MAX_LENGTH),
-});
-
-export type SongWordsRequest = z.infer<typeof SongWordsRequestSchema>;
-
 export type LessonSong = {
   title: string;
   /** YouTube link to play the song on the screen; optional. */

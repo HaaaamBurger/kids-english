@@ -1,16 +1,18 @@
+# The backend's compose (yapi-go-be) creates the "yapigo" network and is reachable there as yapi-go-be:8080.
+# Start it first, then: docker compose up --build
 services:
   web:
     build:
       context: .
       args:
-        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
-        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
+        BACKEND_URL: ${BACKEND_URL:-http://yapi-go-be:8080}
     image: kids-english:latest
     ports:
-      - "${APP_PORT:-3000}:3000"
-    environment:
-      NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
-      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY}
-      SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY}
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      - "${APP_PORT:-1111}:1111"
+    networks:
+      - yapigo
     restart: unless-stopped
+
+networks:
+  yapigo:
+    external: true
